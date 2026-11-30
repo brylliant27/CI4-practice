@@ -4,7 +4,6 @@ namespace App\Commands;
 
 use App\Libraries\ClimateApi;
 use App\Libraries\ModuleCalcul;
-use App\Libraries\SeriesClimat;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
 use Throwable;
@@ -37,16 +36,20 @@ class VerifierDeploiement extends BaseCommand
         $this->verifier('proc_open autorisé (appel du module Python)', static fn () => function_exists('proc_open')
             && ! in_array('proc_open', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true));
 
-        $this->verifier('Module de calcul DATA (jeu d\'essais)', static function () {
-            $series = SeriesClimat::lireCsv(ROOTPATH . 'tests/_support/Data/jeu-essais-series.csv');
-            $res    = (new ModuleCalcul())->calculer(
-                ['nom' => 'test', 'seuil_gel_c' => 0, 'seuil_stress_thermique_c' => 35, 't_base_c' => 6],
-                [['id_temps' => 1, 'annee_debut' => 2011, 'annee_fin' => 2020, 'series' => $series]]
+        $this->verifier('Module de calcul DATA (calcul/calculer.py)', static function () {
+            // Deux jours de 2015, dont un à -5 °C : la culture (seuil de gel 0 °C) a 1 jour de gel cette année-là.
+            $series = [
+                ['id_commune' => 0, 'date' => '2015-01-01', 't_min' => -5.0, 't_max' => 2.0, 't_moy' => -1.5, 'precip' => 0.0, 'et0' => null],
+                ['id_commune' => 0, 'date' => '2015-07-01', 't_min' => 18.0, 't_max' => 30.0, 't_moy' => 24.0, 'precip' => 2.0, 'et0' => null],
+            ];
+            $res = (new ModuleCalcul())->calculer(
+                ['nom' => 'contrôle', 'seuil_gel_c' => 0, 'seuil_stress_thermique_c' => 35, 't_base_c' => 6,
+                    't_opt_min_c' => 20, 't_opt_max_c' => 25],
+                [['id_temps' => 1, 'libelle' => 'contrôle', 'annee_debut' => 2015, 'annee_fin' => 2015, 'series' => $series]]
             );
             $gel = $res['jours_gel']['periodes']['1']['moyenne'] ?? null;
 
-            // Résultat attendu, calculé à la main : voir calcul/test_module_calcul.py
-            return $gel === 1.0 || $gel === 1 ? count($res) . ' indicateurs, jours de gel = 1,0 (attendu)' : false;
+            return $gel == 1 ? count($res) . ' indicateurs, jours de gel = 1 (attendu)' : false;
         });
 
         $this->verifier('Base de données : référentiels peuplés', static function () {

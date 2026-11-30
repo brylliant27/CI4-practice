@@ -64,13 +64,14 @@ class ServiceDiagnostic
             );
             $periodes[] = [
                 'id_temps'    => (int) $horizon['id_temps'],
+                'libelle'     => $horizon['libelle'],
                 'annee_debut' => (int) $horizon['annee_debut'],
                 'annee_fin'   => (int) $horizon['annee_fin'],
                 'series'      => SeriesClimat::depuisApi($idCommune, $reponse),
             ];
         }
 
-        // 3-4 (DATA) : indicateurs année par année puis moyenne par horizon
+        // 3-4 (DATA) : moyenne de chaque indicateur par horizon
         $calcules = $this->calcul->calculer($culture, $periodes);
 
         // 5 : écriture des faits de CETTE session pour CETTE sélection
@@ -98,7 +99,7 @@ class ServiceDiagnostic
 
     /**
      * @param list<array<string, mixed>>           $lus      faits relus en base
-     * @param array<string, array<string, mixed>>  $calcules réponse du module (détail année par année)
+     * @param array<string, array<string, mixed>>  $calcules réponse du module (libellé, unité, calculable)
      *
      * @return array<string, array<string, mixed>>
      */
@@ -109,32 +110,33 @@ class ServiceDiagnostic
             $calcule    = $calcules[$code];
             $definition = Indicateurs::definition($code);
             $lignes     = array_values(array_filter($lus, static fn (array $l) => $l['code_indicateur'] === $code));
-            $seuil      = $definition['seuil'];
 
-            $indicateur = $definition + [
-                'code'         => $code,
-                'libelle'      => $calcule['libelle'],
-                'unite'        => $calcule['unite'],
-                'calculable'   => $lignes !== [],
-                'message'      => $calcule['message'] ?? null,
-                'valeur_seuil' => $seuil === null ? null : ($culture[$seuil] ?? null),
-                'periodes'     => [],
-                'evolution'    => null,
-            ];
+            // Seuils de la culture affichés en étiquette : [libellé => valeur]
+            $seuils = [];
+            foreach ($definition['seuils'] as $colonne => $libelle) {
+                $seuils[$libelle] = $culture[$colonne] ?? null;
+            }
+
+            // Les valeurs calculées ici passent avant la définition (« + » garde la clé de gauche) :
+            // 'seuils' devient [libellé => valeur de la culture] au lieu de [colonne => libellé].
+            $indicateur = [
+                'code'       => $code,
+                'libelle'    => $calcule['libelle'],
+                'unite'      => $calcule['unite'],
+                'calculable' => $lignes !== [],
+                'message'    => $calcule['message'] ?? null,
+                'seuils'     => $seuils,
+                'periodes'   => [],
+                'evolution'  => null,
+            ] + $definition;
 
             foreach ($lignes as $ligne) {
-                $annees = [];
-                foreach ($calcule['periodes'][(string) $ligne['id_temps']]['annees'] ?? [] as $annee => $a) {
-                    $annees[(int) $annee] = $a;
-                }
                 $indicateur['periodes'][] = [
                     'libelle'      => $ligne['libelle'],
                     'annee_debut'  => (int) $ligne['annee_debut'],
                     'annee_fin'    => (int) $ligne['annee_fin'],
                     'type_periode' => $ligne['type_periode'],
                     'valeur'       => $ligne['valeur'] === null ? null : (float) $ligne['valeur'],
-                    'annees'       => $annees,
-                    'manquants'    => array_sum(array_column($annees, 'manquants')),
                 ];
             }
 

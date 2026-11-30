@@ -2,7 +2,6 @@
 
 namespace App\Libraries;
 
-use RuntimeException;
 use UnexpectedValueException;
 
 /**
@@ -95,43 +94,6 @@ final class SeriesClimat
         fclose($flux);
 
         return $csv;
-    }
-
-    /**
-     * Lit un fichier CSV au format du contrat (pour les tests et le pôle DATA).
-     *
-     * @return list<array<string, int|float|string|null>>
-     */
-    public static function lireCsv(string $chemin): array
-    {
-        $flux = @fopen($chemin, 'rb');
-        if ($flux === false) {
-            throw new RuntimeException("Fichier de séries introuvable : {$chemin}");
-        }
-
-        $entete = fgetcsv($flux, null, ',', '"', '');
-        if ($entete !== array_keys(self::COLONNES)) {
-            fclose($flux);
-
-            throw new UnexpectedValueException('En-tête non conforme au contrat : attendu '
-                . implode(',', array_keys(self::COLONNES)));
-        }
-
-        $series = [];
-        while (($cellules = fgetcsv($flux, null, ',', '"', '')) !== false) {
-            if ($cellules === [null]) {
-                continue; // ligne vide
-            }
-            $ligne = array_combine($entete, $cellules);
-            $serie = ['id_commune' => (int) $ligne['id_commune'], 'date' => self::date($ligne['date'])];
-            foreach (array_slice($entete, 2) as $colonne) {
-                $serie[$colonne] = self::nombre($ligne[$colonne]);
-            }
-            $series[] = $serie;
-        }
-        fclose($flux);
-
-        return $series;
     }
 
     private static function date(mixed $valeur): string

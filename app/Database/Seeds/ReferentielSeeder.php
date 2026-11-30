@@ -49,10 +49,11 @@ class ReferentielSeeder extends Seeder
         // Deux horizons de 10 ans (même choix que le kit : quota Open-Meteo, et 10 ans
         // est le minimum pour qu'une moyenne climatique ait un sens).
         $temps = [
-            ['id_temps' => 1, 'libelle' => 'Référence récente', 'annee_debut' => 2011, 'annee_fin' => 2020, 'type_periode' => 'reference'],
-            ['id_temps' => 2, 'libelle' => 'Horizon 2050', 'annee_debut' => 2041, 'annee_fin' => 2050, 'type_periode' => 'projection'],
+            ['id_temps' => 1, 'libelle' => 'Référence 2000-2009', 'annee_debut' => 2000, 'annee_fin' => 2009, 'type_periode' => 'reference'],
+            ['id_temps' => 2, 'libelle' => 'Référence 2010-2019', 'annee_debut' => 2010, 'annee_fin' => 2019, 'type_periode' => 'reference'],
+            ['id_temps' => 3, 'libelle' => 'Projection 2030-2039', 'annee_debut' => 2030, 'annee_fin' => 2039, 'type_periode' => 'projection'],
+            ['id_temps' => 4, 'libelle' => 'Projection 2040-2049', 'annee_debut' => 2040, 'annee_fin' => 2049, 'type_periode' => 'projection'],
         ];
-
         // Un seul modèle pour le sprint 1 : AUCUN indice de confiance n'est donc affiché.
         $modeles = [
             ['id_modele' => 1, 'code' => 'MRI_AGCM3_2_S', 'libelle' => 'MRI-AGCM3-2-S',

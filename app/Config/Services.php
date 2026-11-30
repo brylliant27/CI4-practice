@@ -32,8 +32,7 @@ class Services extends BaseService
      */
 
     /**
-     * Client Open-Meteo. Déclaré comme service pour que les tests puissent le
-     * remplacer par un faux (Services::injectMock) et ne jamais appeler l'API.
+     * Client Open-Meteo, partagé par toute l'application (une seule instance par requête).
      */
     public static function climateApi(bool $getShared = true): ClimateApi
     {
