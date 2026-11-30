@@ -78,6 +78,17 @@ def calcul_cumul_pluie(jours, culture):
             total += pluie
     return total
 
+# Jours à température optimale
+def calcul_jours_temp_opti(jours, culture):
+    """Nombre de jours de l'année où la température moyenne est dans la plage optimale de la culture."""
+    tmin = seuil_culture(culture, "t_opt_min_c")
+    tmax = seuil_culture(culture, "t_opt_max_c")
+    nb = 0
+    for jour in jours:
+        t_moy = jour["temperature_2m_mean"]
+        if t_moy is not None and tmin <= t_moy <= tmax:  # bornes incluses, None = donnée manquante
+            nb += 1
+    return nb
 
 # LISTE DES INDICATEURS DISPONIBLES
 # clé = code de l'indicateur (celui stocké dans fact_indicateur.code_indicateur)
@@ -106,4 +117,10 @@ INDICATEURS = {
         "variables": ["precipitation_sum"],
         "unite": "mm/an",
     },
+    "jours_temp_opti": {
+        "libelle": "Jours à température optimale",
+        "fonction": calcul_jours_temp_opti,
+        "variables": ["temperature_2m_mean"],
+        "unite": "jours/an",
+    }
 }

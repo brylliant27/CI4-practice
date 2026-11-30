@@ -20,7 +20,8 @@ sys.path.insert(0, DOSSIER)
 from module_calcul import calculer  # noqa: E402
 
 CSV = os.path.join(DOSSIER, "..", "tests", "_support", "Data", "jeu-essais-series.csv")
-CULTURE = {"nom": "Culture de test", "seuil_gel_c": 0.0, "seuil_stress_thermique_c": 35.0, "t_base_c": 6.0}
+CULTURE = {"nom": "Culture de test", "seuil_gel_c": 0.0, "seuil_stress_thermique_c": 35.0,
+           "t_base_c": 6.0, "t_opt_min_c": 18.0, "t_opt_max_c": 33.0}
 
 
 def lire_series():
@@ -74,6 +75,18 @@ class TestModuleCalcul(unittest.TestCase):
         pluie = self.res["cumul_pluie"]["periodes"]
         self.assertEqual(pluie["1"]["moyenne"], 7.6)  # (11,2 + 4) / 2
         self.assertEqual(pluie["2"]["moyenne"], 1.5)  # (2 + 1) / 2
+
+    def test_jours_temp_opti(self):
+        opti = self.res["jours_temp_opti"]["periodes"]
+        # 2015 : 28, 25.5, 25 dans [18, 33] ; 2015-01-05 sans t_moy (manquant)
+        self.assertEqual(opti["1"]["annees"]["2015"], {"valeur": 3.0, "manquants": 1})
+        # 2016 : 22.5 dans la plage, 6 non
+        self.assertEqual(opti["1"]["annees"]["2016"]["valeur"], 1.0)
+        # 2011 : aucune donnée -> exclue de la moyenne
+        self.assertIsNone(opti["1"]["annees"]["2011"]["valeur"])
+        self.assertEqual(opti["1"]["moyenne"], 2.0)  # (3 + 1) / 2
+        # 2045 : 30 dans la plage ; 2048 : 3.5 non
+        self.assertEqual(opti["2"]["moyenne"], 0.5)  # (1 + 0) / 2
 
     def test_seuil_absent_rend_l_indicateur_non_calculable(self):
         res = calculer(demande({**CULTURE, "seuil_gel_c": None}))
