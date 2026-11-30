@@ -5,7 +5,7 @@ namespace App\Libraries;
 use RuntimeException;
 
 /**
- * Appelle le module de calcul du pôle DATA (calcul/module_calcul.py).
+ * Appelle le module de calcul du pôle DATA (calcul/calculer.py).
  *
  *   PHP ──(JSON sur l'entrée standard : culture + séries du contrat v1.0)──► Python
  *   PHP ◄──(une ligne JSON sur la sortie standard : indicateurs calculés)──── Python
@@ -28,15 +28,15 @@ class ModuleCalcul
     public function __construct(?string $python = null, ?string $script = null)
     {
         $this->python = $python ?? (string) env('calcul.python', 'python');
-        $this->script = $script ?? ROOTPATH . 'calcul' . DIRECTORY_SEPARATOR . 'module_calcul.py';
+        $this->script = $script ?? ROOTPATH . 'calcul' . DIRECTORY_SEPARATOR . 'calculer.py';
     }
 
     /**
      * @param array<string, mixed> $culture  ligne de dim_culture
-     * @param list<array{id_temps: int, annee_debut: int, annee_fin: int, series: list<array<string, mixed>>}> $periodes
+     * @param list<array{id_temps: int, libelle: string, annee_debut: int, annee_fin: int, series: list<array<string, mixed>>}> $periodes
      *
      * @return array<string, array<string, mixed>> par code d'indicateur :
-     *     libelle, unite, calculable, message, periodes[id_temps] = {moyenne, annees[annee] = {valeur, manquants}}
+     *     libelle, unite, calculable, message, periodes[id_temps] = {moyenne}
      *
      * @throws RuntimeException module introuvable, trop long, ou réponse inexploitable
      */

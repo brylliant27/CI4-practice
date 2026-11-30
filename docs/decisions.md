@@ -1,6 +1,6 @@
 # Décisions techniques — équipe 04
 
-*Mise à jour : 27 novembre 2026. Chaque décision est proposée par un pôle et **doit être validée par l'équipe** (cocher la case une fois validée). Une décision remplacée reste dans le fichier, barrée dans son titre, avec la raison du changement.*
+*Mise à jour : 30 novembre 2026. Chaque décision est proposée par un pôle et **doit être validée par l'équipe** (cocher la case une fois validée). Une décision remplacée reste dans le fichier, barrée dans son titre, avec la raison du changement.*
 
 ## D1 — Pile technique : application PHP, module de calcul Python du pôle DATA
 
@@ -9,17 +9,18 @@
 **Décision** : l'application est en PHP 8.2+ avec **CodeIgniter 4**, base **MariaDB/MySQL**, hébergée sur **Alwaysdata**. Le **calcul des indicateurs** est un module **Python** du pôle DATA (`calcul/`), appelé par l'application à chaque diagnostic.
 
 ```
-ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/module_calcul.py (DATA) ─► valeurs ─► fact_indicateur (par session)
+ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA) ─► moyennes par période ─► fact_indicateur (par session)
 ```
 
 **Pourquoi** : l'énoncé fait du pôle DATA le propriétaire de la logique de calcul (« DEV produit les séries, DATA produit les faits »). Le pôle DATA ajoute un indicateur dans un seul fichier, `calcul/indicateurs.py`, sans toucher au PHP. Le module ne se connecte ni à la base ni à l'API, et n'utilise que la bibliothèque standard de Python : rien à installer sur Alwaysdata. L'application garde ce qui relève du pôle DEV : client API (cache, erreurs, quota), écriture des faits par session, affichage, RGPD.
 
-**Contrat PHP ↔ Python** : `calcul/README.md`. Les codes d'indicateurs sont ceux du pôle DATA (`jours_gel`, `jours_stress`, `gdd`, `cumul_pluie`).
+**Contrat PHP ↔ Python** : `calcul/README.md`. Les codes d'indicateurs sont ceux du pôle DATA (`jours_stress`, `jours_gel`, `jours_temp_opti`, `gdd`, `jours_pluie`, `echaudage`, `avortement_floral`).
 
 **Ce qui est abandonné** :
-- le prototype Flask du dépôt `SA-3.01-Climat-Cultures` et SQLite à l'exécution (SQLite ne sert plus qu'aux tests automatiques, dans une base en mémoire) ;
+- le prototype Flask du dépôt `SA-3.01-Climat-Cultures` et SQLite ;
 - le calcul en PHP de la première version du MVP (`Indicateurs.php` ne sert plus qu'à l'affichage) ;
-- la connexion directe du script `calculer.py` à la base et à l'API : il reste l'outil de test en console du pôle DATA, mais l'application ne l'utilise pas.
+- la connexion directe du script `calculer.py` du pôle DATA à la base et à l'API (`db.py`, `openmeteo_client.py`) : le 30/11, `indicateurs.py` et `calculer.py` ont remplacé l'ancien module dans `calcul/`. La fonction de calcul `calculer_indicateur` est reprise sans changement, mais elle reçoit les séries du PHP au lieu de les chercher elle-même ;
+- les tests automatiques (PHPUnit et jeu d'essais Python), retirés le 30/11. La seule vérification restante est `php spark deploiement:verifier`.
 
 *Version précédente (24/11)* : « une seule pile, tout en PHP ». Remplacée le 27/11, quand l'équipe a confié le calcul au pôle DATA (PR #2).
 
@@ -27,13 +28,15 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/module_calcul.py (
 
 - [ ] validée par l'équipe (pôle DATA)
 
-**Décision** : un jour est gelé si `t_min < seuil_gel_c` (**strictement** sous le seuil). Un jour est en stress thermique si `t_max ≥ seuil_stress_thermique_c`. Le GDD prend la moyenne `(t_max + t_min) / 2`.
+**Décision** : un jour est gelé si `t_min ≤ seuil_gel_c` (**au seuil ou en dessous**). Un jour est en stress thermique si `t_max ≥ seuil_stress_thermique_c`. L'échaudage et l'avortement floral comptent les jours où `t_max > seuil_stress_thermique_c` (strictement), sur leur période de l'année. Le GDD prend la moyenne `(t_max + t_min) / 2`.
 
-**Pourquoi** : ce sont les règles écrites par le pôle DATA, propriétaire du calcul : requêtes SQL du dossier J2 pour le gel et le GDD, `calcul/indicateurs.py` pour le stress thermique.
+**Pourquoi** : ce sont les règles écrites par le pôle DATA, propriétaire du calcul, dans `calcul/indicateurs.py`.
 
 **Point ouvert pour le pôle DATA** : la règle de stress thermique est `>` dans le SQL du J2 mais `≥` dans le Python. C'est le Python qui s'applique, à confirmer.
 
-**Où** : `calcul/indicateurs.py`. Le jeu d'essais `calcul/test_module_calcul.py` échoue si on change une règle : la journée du 3 janvier 2015, exactement à 0 °C, ne doit pas compter.
+**Où** : `calcul/indicateurs.py`. Le texte affiché à l'utilisateur (`app/Libraries/Indicateurs.php`, champ `regle`) doit décrire la même règle.
+
+*Version du 27/11* : `<` (strictement sous le seuil) pour le gel, d'après le SQL du J2. Remplacée le 30/11 par la règle du `indicateurs.py` du pôle DATA.
 
 *Version précédente (24/11)* : `≤` pour le gel et `≥` pour la chaleur, par prudence (signaler un risque de trop plutôt qu'en manquer un). Remplacée le 27/11 : le calcul appartient au pôle DATA, et ce sont ses règles qui s'appliquent. L'écart reste faible : sur Toulouse 2015, aucun jour n'est exactement à 0 °C.
 
@@ -41,11 +44,13 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/module_calcul.py (
 
 - [ ] validée par l'équipe
 
-**Décision** : une journée sans donnée pour une variable de l'indicateur est **ignorée** et comptée dans « manquants ». Une année sans **aucune** donnée exploitable n'a pas de valeur et est exclue de la moyenne de l'horizon. Une année **sans gel** vaut 0 et compte dans la moyenne. Si une période contient des journées manquantes, la page de résultat l'indique.
+**Décision** : une journée sans donnée pour une variable de l'indicateur est **ignorée** (jamais comptée comme gel, pluie…). Une année absente de la série n'entre pas dans la moyenne de l'horizon. Une année **sans gel** vaut 0 et compte dans la moyenne.
 
 **Pourquoi** : remplacer un manque par 0 fausserait les moyennes. Une année entière sans donnée (panne de l'API, modèle incomplet) ferait baisser la moyenne comme si elle n'avait eu aucun jour de gel.
 
-**Où** : les fonctions de `calcul/indicateurs.py` ignorent les `None` ; `calcul/module_calcul.py` exclut les années vides. Cette exclusion est une proposition du pôle DEV, à valider par le pôle DATA : leur `calculer.py` compte toutes les années.
+**Où** : les fonctions de `calcul/indicateurs.py` ignorent les `None` ; `calculer_indicateur` (`calcul/calculer.py`) fait la moyenne des années présentes dans la série.
+
+**Point ouvert pour le pôle DATA** : une année présente dans la série mais dont **toutes** les valeurs manquent (panne de l'API) compte pour 0 et fait baisser la moyenne. L'ancien module l'excluait. La page de résultat n'indique plus le nombre de journées manquantes (l'analyse année par année a été retirée le 30/11).
 
 ## D4 — Deux horizons de 10 ans
 

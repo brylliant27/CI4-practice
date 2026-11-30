@@ -33,7 +33,7 @@ composer install --no-dev --optimize-autoloader
 du -sh ~          # vérifier qu'on reste sous 100 Mo
 ```
 
-Le dossier `vendor/` n'est pas dans Git : `composer install` le reconstruit, sans les outils de test (`--no-dev`).
+Le dossier `vendor/` n'est pas dans Git : `composer install` le reconstruit.
 
 ### 3. Vérifier Python
 
@@ -83,7 +83,7 @@ Le `.env` ne passe jamais par Git ni par la messagerie de l'équipe.
 php spark deploiement:verifier
 ```
 
-Chaque ligne teste une seule chose : PHP et ses extensions, droits d'écriture, `proc_open`, module Python (sur le jeu d'essais, avec le résultat attendu), base de données, API Open-Meteo. **Toutes les lignes doivent être vertes** avant de continuer.
+Chaque ligne teste une seule chose : PHP et ses extensions, droits d'écriture, `proc_open`, module Python (sur deux jours de données, avec le résultat attendu), base de données, API Open-Meteo. **Toutes les lignes doivent être vertes** avant de continuer.
 
 ### 7. Déclarer le site
 

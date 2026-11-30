@@ -5,13 +5,19 @@ namespace App\Libraries;
 /**
  * AFFICHAGE des indicateurs agro-climatiques (pôle DEV).
  *
- * Le CALCUL n'est plus ici : il appartient au pôle DATA (calcul/indicateurs.py), appelé
- * par ModuleCalcul. Cette classe ne fait que présenter les résultats : libellés au
- * singulier/pluriel, règle du jour expliquée à l'utilisateur, phrase d'évolution.
+ * Le CALCUL n'est pas ici : il appartient au pôle DATA (calcul/indicateurs.py), appelé
+ * par ModuleCalcul. Cette classe ne fait que présenter les résultats : seuils de la culture
+ * à afficher, règle du jour expliquée à l'utilisateur, phrase d'évolution.
  *
- * Les codes sont ceux de calcul/indicateurs.py (stockés dans fact_indicateur.code_indicateur).
+ * Les codes sont ceux de calcul/indicateurs.py (stockés dans fact_indicateur.code_indicateur),
+ * et chaque « regle » doit décrire exactement la fonction Python correspondante.
  * Un indicateur ajouté par DATA sans entrée ici s'affiche quand même, avec son libellé et
  * son unité venus du Python (voir definition()).
+ *
+ * Champs : seuils     = colonnes de dim_culture affichées en étiquette [colonne => libellé]
+ *          regle      = ce qu'on compte ou additionne chaque jour (suite de « Pour chaque année, »)
+ *          agregation = 'compter' (phrase « X jours de plus par an ») ou 'additionner' (phrase en %)
+ *          note       = précision affichée sous le résultat (facultatif)
  */
 final class Indicateurs
 {
@@ -19,30 +25,54 @@ final class Indicateurs
         'jours_gel' => [
             'nom_court'  => 'jour de gel',
             'pluriel'    => 'jours de gel',
-            'seuil'      => 'seuil_gel_c',
-            'regle'      => 'température minimale strictement sous le seuil de gel de la culture',
+            'seuils'     => ['seuil_gel_c' => 'Seuil de gel de la culture'],
+            'regle'      => 'on compte les jours où la température minimale descend au seuil de gel de la culture ou en dessous',
             'agregation' => 'compter',
         ],
         'jours_stress' => [
             'nom_court'  => 'jour de stress thermique',
             'pluriel'    => 'jours de stress thermique',
-            'seuil'      => 'seuil_stress_thermique_c',
-            'regle'      => 'température maximale ≥ seuil de stress thermique de la culture',
+            'seuils'     => ['seuil_stress_thermique_c' => 'Seuil de stress thermique de la culture'],
+            'regle'      => 'on compte les jours où la température maximale atteint ou dépasse le seuil de stress thermique de la culture',
+            'agregation' => 'compter',
+        ],
+        'echaudage' => [
+            'nom_court'  => 'jour d\'échaudage',
+            'pluriel'    => 'jours d\'échaudage',
+            'seuils'     => ['seuil_stress_thermique_c' => 'Seuil de stress thermique de la culture'],
+            'regle'      => 'on compte, du 1er avril au 30 juin (remplissage du grain), les jours où la température maximale dépasse strictement le seuil de stress thermique de la culture',
+            'agregation' => 'compter',
+            'note'       => 'Pertinent surtout pour les céréales (blé, orge).',
+        ],
+        'avortement_floral' => [
+            'nom_court'  => 'jour à risque d\'avortement floral',
+            'pluriel'    => 'jours à risque d\'avortement floral',
+            'seuils'     => ['seuil_stress_thermique_c' => 'Seuil de stress thermique de la culture'],
+            'regle'      => 'on compte, du 1er juillet au 15 août (floraison), les jours où la température maximale dépasse strictement le seuil de stress thermique de la culture',
+            'agregation' => 'compter',
+            'note'       => 'Pertinent surtout pour le maïs et le tournesol.',
+        ],
+        'jours_temp_opti' => [
+            'nom_court'  => 'jour à température optimale',
+            'pluriel'    => 'jours à température optimale',
+            'seuils'     => ['t_opt_min_c' => 'Température optimale minimale', 't_opt_max_c' => 'Température optimale maximale'],
+            'regle'      => 'on compte les jours où la température moyenne est comprise entre les températures optimales minimale et maximale de la culture (bornes incluses)',
             'agregation' => 'compter',
         ],
         'gdd' => [
             'nom_court'  => 'degré-jour',
             'pluriel'    => 'degrés-jours',
-            'seuil'      => 't_base_c',
-            'regle'      => 'max(0, (température max + température min) / 2 − température de base), sur l\'année civile',
+            'seuils'     => ['t_base_c' => 'Température de base de la culture'],
+            'regle'      => 'on additionne chaque jour max(0, (température max + température min) / 2 − température de base)',
             'agregation' => 'additionner',
+            'note'       => 'Calculé sur l\'année civile, pas sur le cycle de la culture : il sert à comparer les périodes, pas à prédire la date de maturité.',
         ],
-        'cumul_pluie' => [
-            'nom_court'  => 'mm',
-            'pluriel'    => 'mm',
-            'seuil'      => null,
-            'regle'      => 'somme des précipitations journalières',
-            'agregation' => 'additionner',
+        'jours_pluie' => [
+            'nom_court'  => 'jour de pluie',
+            'pluriel'    => 'jours de pluie',
+            'seuils'     => [],
+            'regle'      => 'on compte les jours avec au moins 1 mm de pluie (seuil Météo-France)',
+            'agregation' => 'compter',
         ],
     ];
 
@@ -96,12 +126,12 @@ final class Indicateurs
      */
     public static function definition(string $code): array
     {
-        return self::DEFINITIONS[$code] ?? [
+        return (self::DEFINITIONS[$code] ?? [
             'nom_court'  => $code,
             'pluriel'    => $code,
-            'seuil'      => null,
-            'regle'      => '—',
+            'seuils'     => [],
+            'regle'      => null,
             'agregation' => 'additionner',
-        ];
+        ]) + ['note' => null];
     }
 }
