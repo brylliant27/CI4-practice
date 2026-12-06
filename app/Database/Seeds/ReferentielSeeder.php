@@ -58,6 +58,8 @@ class ReferentielSeeder extends Seeder
         $modeles = [
             ['id_modele' => 1, 'code' => 'MRI_AGCM3_2_S', 'libelle' => 'MRI-AGCM3-2-S',
                 'institut' => 'Meteorological Research Institute, Japon', 'resolution_km' => 20],
+            ['id_modele' => 2,'code' => 'era5_seamless','libelle' => 'ERA5-Seamless (réanalyse)',
+             'institut' => 'ECMWF / Copernicus (C3S), Union européenne','resolution_km' => 11],
         ];
 
         $this->db->table('dim_commune')->upsertBatch($communes);
