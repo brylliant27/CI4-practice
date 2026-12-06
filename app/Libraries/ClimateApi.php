@@ -21,6 +21,8 @@ class ClimateApi
 {
     public const URL           = 'https://climate-api.open-meteo.com/v1/climate';
     public const MODELE_DEFAUT = 'MRI_AGCM3_2_S';
+    public const URL_ARCHIVE         = 'https://archive-api.open-meteo.com/v1/archive';
+    public const MODELE_OBSERVATIONS = 'era5_seamless';
 
     /** Variables journalières demandées : celles du contrat d'interface v1.0. */
     public const VARIABLES = [
@@ -33,6 +35,7 @@ class ClimateApi
 
     private const DUREE_CACHE  = 30 * DAY;
     private const ATTENTES_429 = [2, 5]; // secondes d'attente avant chaque nouvel essai
+    private const DUREE_CACHE_OBS = 365 * DAY; // le passé ne change pas
 
     /**
      * @return array<string, mixed> la réponse JSON décodée (avec son bloc "daily")
@@ -69,8 +72,56 @@ class ClimateApi
         return $data;
     }
 
+    /**
+     * Observations passées (réanalyse ERA5), au MÊME format de réponse que fetch() :
+     * un bloc "daily" avec les mêmes variables, donc SeriesClimat::depuisApi() les lit sans changement.
+     *
+     * @return array<string, mixed> la réponse JSON décodée (avec son bloc "daily")
+     *
+     * @throws RuntimeException si l'API ne répond pas correctement ou si une variable manque
+     */
+    public function fetchObservations(
+        float $latitude,
+        float $longitude,
+        string $startDate,
+        string $endDate
+    ): array {
+        $params = [
+            'latitude'   => $latitude,
+            'longitude'  => $longitude,
+            'start_date' => $startDate,
+            'end_date'   => $endDate,
+            'models'     => self::MODELE_OBSERVATIONS,
+            'daily'      => implode(',', self::VARIABLES),
+            'timezone'   => 'Europe/Paris', // même fuseau que fetch() : mêmes limites de journée
+        ];
+
+        // Clé SANS modèle : les observations ne dépendent d'aucun modèle climatique.
+        // Elle ne dépend que du lieu, de la période et des variables.
+        $cleCache = 'openmeteo_obs_' . md5(json_encode([$latitude, $longitude, $startDate, $endDate, self::VARIABLES]));
+        $enCache  = cache($cleCache);
+        if (is_array($enCache)) {
+            return $enCache;
+        }
+
+        $data = $this->appeler($params, self::URL_ARCHIVE);
+
+        // depuisApi() transforme une variable absente en colonne vide, sans erreur :
+        // on refuse ici, AVANT de mettre en cache, une réponse qui n'aurait pas le même format que MRI.
+        foreach (self::VARIABLES as $variable) {
+            if (! is_array($data['daily'][$variable] ?? null)) {
+                throw new RuntimeException("Observations ERA5 : la variable « {$variable} » est absente de la réponse.");
+            }
+        }
+
+        cache()->save($cleCache, $data, self::DUREE_CACHE_OBS);
+
+        return $data;
+    }
+
+
     /** @return array<string, mixed> */
-    protected function appeler(array $params): array
+    protected function appeler(array $params, string $urlBase = self::URL): array
     {
         $cleApi  = env('OPENMETEO_API_KEY') ?: null;
         $essais  = [0, ...self::ATTENTES_429];
@@ -83,7 +134,7 @@ class ClimateApi
             }
 
             // Avec la clé : serveurs réservés « customer- », sans limite par adresse IP.
-            $url   = $cleApi ? str_replace('https://', 'https://customer-', self::URL) : self::URL;
+                        $url   = $cleApi ? str_replace('https://', 'https://customer-', $urlBase) : $urlBase;
             $query = $cleApi ? $params + ['apikey' => $cleApi] : $params;
 
             $response = single_service('curlrequest', [
