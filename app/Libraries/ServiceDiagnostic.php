@@ -36,7 +36,9 @@ class ServiceDiagnostic
     }
 
     /**
-     * @return array<string, mixed> les données de la page de résultat
+     * @return array<string, mixed> les données de la page de résultat. La clé « annuel » donne, par
+     *     code d'indicateur, la liste des valeurs année par année {modele, id_temps, annee, valeur}
+     *     (MRI puis ERA5 ; la liste ne contient pas ERA5 si ses observations n'ont pas pu être obtenues).
      *
      * @throws InvalidArgumentException commune ou culture inconnue
      * @throws RuntimeException         API ou module de calcul indisponible, base non initialisée
@@ -89,19 +91,20 @@ class ServiceDiagnostic
         $table->remplacer($idSession, $idCommune, $idCulture, $modele['id_modele'], $faits);
 
         // 5 bis : les mêmes indicateurs, année par année (fact_indicateur_annuel), pour MRI
+        $valeursMri = $this->valeursAnnuelles($calcules);
         model(FactIndicateurAnnuelModel::class)->remplacer(
             $idSession,
             $idCommune,
             $idCulture,
             $modele['id_modele'],
-            $this->valeursAnnuelles($calcules)
+            $valeursMri
         );
 
         // 6 : relecture de la table de faits jointe à Dim_Temps (c'est elle qu'on affiche)
         $lus = $table->lire($idSession, $idCommune, $idCulture, $modele['id_modele']);
-         // 7 (en plus, ERA5) : indicateurs des périodes de référence calculés sur les observations.
-        //     Rien n'est affiché pour l'instant ; en cas d'échec, le diagnostic continue avec MRI seul.
-        $this->enregistrerObservations($idSession, $commune, $culture, $horizons);
+        // 7 (en plus, ERA5) : indicateurs des périodes de référence calculés sur les observations.
+        //     En cas d'échec, le diagnostic continue avec MRI seul (valeursEra5 est alors vide).
+        $valeursEra5 = $this->enregistrerObservations($idSession, $commune, $culture, $horizons);
 
         return [
             'commune'     => $commune,
@@ -109,6 +112,11 @@ class ServiceDiagnostic
             'modele'      => $modele,
             'horizons'    => $horizons,
             'indicateurs' => $this->assembler($lus, $calcules, $culture),
+            // valeurs année par année, MRI puis ERA5, chacune avec le code de son modèle
+            'annuel'      => $this->assemblerAnnuel(array_keys($calcules), [
+                $modele['code']                   => $valeursMri,
+                ClimateApi::MODELE_OBSERVATIONS   => $valeursEra5,
+            ]),
         ];
     }
 
@@ -141,22 +149,50 @@ class ServiceDiagnostic
     }
 
     /**
+     * Regroupe par indicateur les valeurs année par année de plusieurs modèles, en gardant
+     * pour chaque valeur le code de son modèle. C'est la clé « annuel » du résultat de executer().
+     *
+     * @param list<string>                                                                                                  $codes     tous les indicateurs (même ceux sans valeur)
+     * @param array<string, list<array{id_temps: int, code_indicateur: string, annee: int, valeur: float|int|null}>> $parModele valeurs de valeursAnnuelles(), par code de modèle
+     *
+     * @return array<string, list<array{modele: string, id_temps: int, annee: int, valeur: float|int|null}>>
+     */
+    private function assemblerAnnuel(array $codes, array $parModele): array
+    {
+        $annuel = array_fill_keys($codes, []); // un indicateur sans valeur donne une liste vide
+        foreach ($parModele as $codeModele => $valeurs) {
+            foreach ($valeurs as $v) {
+                $annuel[$v['code_indicateur']][] = [
+                    'modele'   => (string) $codeModele,
+                    'id_temps' => $v['id_temps'],
+                    'annee'    => $v['annee'],
+                    'valeur'   => $v['valeur'],
+                ];
+            }
+        }
+
+        return $annuel;
+    }
+
+    /**
      * Calcule et enregistre les indicateurs des périodes de référence à partir des observations ERA5.
      * Toute erreur est écrite dans les logs et n'interrompt pas le diagnostic (MRI seul).
      *
      * @param array<string, mixed>       $commune  ligne de dim_commune
      * @param array<string, mixed>       $culture  ligne de dim_culture
      * @param list<array<string, mixed>> $horizons toutes les lignes de dim_temps
+     *
+     * @return list<array{id_temps: int, code_indicateur: string, annee: int, valeur: float|int|null}>
+     *         les valeurs année par année ENREGISTRÉES ; liste vide si rien n'a pu l'être
      */
-    
-    private function enregistrerObservations(string $idSession, array $commune, array $culture, array $horizons): void
+    private function enregistrerObservations(string $idSession, array $commune, array $culture, array $horizons): array
     {
         $references = array_values(array_filter(
             $horizons,
             static fn (array $h) => $h['type_periode'] === self::TYPE_REFERENCE
         ));
         if ($references === []) {
-            return; // aucune période de référence en base : rien à observer
+            return []; // aucune période de référence en base : rien à observer
         }
 
         try {
@@ -209,17 +245,22 @@ class ServiceDiagnostic
                 $faits
             );
             // et les valeurs année par année des périodes de référence, sous le modèle ERA5
+            $valeurs = $this->valeursAnnuelles($calcules);
             model(FactIndicateurAnnuelModel::class)->remplacer(
                 $idSession,
                 (int) $commune['id_commune'],
                 (int) $culture['id_culture'],
                 $modele['id_modele'],
-                $this->valeursAnnuelles($calcules)
+                $valeurs
             );
+
+            return $valeurs; // renvoyées seulement une fois enregistrées : le JSON reflète la base
         } catch (RuntimeException $e) {
             log_message('error', "Observations ERA5 ignorées pour la commune {$commune['id_commune']} (MRI seul) : " . $e->getMessage());
+
+            return [];
         }
-    }  
+    }
     
     /**
      * Ne garde que les jours compris entre deux dates (incluses), en conservant la forme de la réponse :

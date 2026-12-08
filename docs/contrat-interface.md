@@ -110,12 +110,32 @@ Le module `calcul/calculer.py` répond par **une ligne JSON**. Un appel traite l
 
 ### La source n'est pas dans le JSON
 
-Le module ne connaît pas la source de ses séries. **La source est celle de l'appel** : le PHP sait quel appel (MRI ou ERA5) a produit quelle réponse, et l'enregistre dans la colonne `id_modele` de la base.
+Le module ne connaît pas la source de ses séries. **La source est celle de l'appel** : le PHP sait quel appel (MRI ou ERA5) a produit quelle réponse. Il l'enregistre dans la colonne `id_modele` de la base et l'ajoute à chaque valeur de la clé `annuel` du résultat de `ServiceDiagnostic::executer()` (voir plus bas).
 
 | Source | `dim_modele.code` | Périodes | Où lire les valeurs |
 |---|---|---|---|
-| MRI | `MRI_AGCM3_2_S` | toutes (référence et projection) | le JSON du module (`$calcules` de `ServiceDiagnostic::executer()`) ; la base |
-| ERA5 | `era5_seamless` | références seulement | **la base seulement** (`fact_indicateur` et `fact_indicateur_annuel`, `id_modele` d'ERA5) |
+| MRI | `MRI_AGCM3_2_S` | toutes (référence et projection) | la clé `annuel` de `executer()` ; la base |
+| ERA5 | `era5_seamless` | références seulement | la clé `annuel` de `executer()` ; la base (`id_modele` d'ERA5) |
+
+### Valeurs année par année renvoyées par `executer()`
+
+Le tableau renvoyé par `ServiceDiagnostic::executer()` contient une clé `annuel` : pour **chaque indicateur** (même non calculable, alors sa liste est vide), la liste des valeurs de chaque année, **MRI d'abord puis ERA5**, avec le code du modèle sur chaque ligne.
+
+```json
+"annuel": {
+  "jours_gel": [
+    {"modele": "MRI_AGCM3_2_S", "id_temps": 1, "annee": 2000, "valeur": 22},
+    {"modele": "MRI_AGCM3_2_S", "id_temps": 1, "annee": 2001, "valeur": 18},
+    {"modele": "era5_seamless", "id_temps": 1, "annee": 2000, "valeur": 31},
+    {"modele": "era5_seamless", "id_temps": 1, "annee": 2001, "valeur": 26}
+  ]
+}
+```
+
+- Ces lignes sont **exactement celles qui viennent d'être enregistrées** dans `fact_indicateur_annuel` : le JSON ne contient jamais une valeur absente de la base.
+- Si les observations ERA5 n'ont pas pu être obtenues (API indisponible, modèle absent de `dim_modele`), la liste ne contient que MRI et l'erreur est écrite dans les logs. Le diagnostic n'échoue pas.
+- `annee` et `id_temps` sont des entiers. `valeur` est arrondie à 1 décimale, comme dans le JSON du module.
+- La page de résultat n'utilise pas cette clé : `assembler()` et la vue sont inchangés.
 
 ### Stockage
 
