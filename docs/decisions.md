@@ -87,3 +87,17 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 **État actuel** : `app/Database/Seeds/data/referentiel-cultures.csv` est le référentiel du kit du prof, dont beaucoup de valeurs sont marquées `a_completer`. L'application affiche alors « non sourcé ».
 
 **À faire (pôle DATA)** : remplacer ce fichier par le référentiel sourcé de l'équipe, en gardant les mêmes colonnes, puis lancer `php spark db:seed ReferentielSeeder`. Aucun code à modifier. La règle de l'amorçage s'applique : en cas d'écart faible entre sources, retenir la valeur la plus prudente et noter la fourchette ; sans aucune source, garder la valeur et écrire « non sourcé ».
+
+## D8 — Projections corrigées par la méthode des anomalies (ERA5)
+
+- [ ] validée par l'équipe
+
+**Décision** : les projections de MRI sont corrigées avec les observations ERA5 des périodes de référence (2000-2019, lues dans `dim_temps` par `type_periode`). `delta = moyenne ERA5 − moyenne MRI` sur la référence ; chaque année de projection devient `max(0, valeur MRI + delta)` ; la valeur d'une période est la moyenne de ses années corrigées. L'écart est additif pour les 7 indicateurs. Le calcul est fait par `calcul/correction.py`, testé par `calcul/test_correction.py`.
+
+**Pourquoi** : MRI et ERA5 ne donnent pas les mêmes niveaux sur le passé (par exemple plus de jours de gel dans ERA5). Comparer une projection MRI à une référence ERA5 mélangerait un écart de modèle et un vrai changement climatique. On garde donc le signal d'évolution de MRI et on le pose sur le niveau observé.
+
+**Bornage** : une valeur annuelle ne peut pas être négative (jours de gel, mm…), donc chaque année est bornée à 0 avant la moyenne. Conséquence : la moyenne d'une période peut différer de « moyenne MRI + delta » quand des années sont bornées. Nous avons choisi la cohérence « moyenne de la période = moyenne de ses années ».
+
+**Limites** : les entrées du calcul sont déjà arrondies à 1 décimale (erreur d'au plus 0,1 par valeur). Un delta additif est discutable pour des indicateurs très asymétriques (jours de gel proches de 0) : le bornage en limite les effets. Les valeurs sont enregistrées sous un modèle distinct, `MRI_anomalie_corrige` (« MRI corrigé »), à côté de MRI brut et d'ERA5, qui restent stockés. Un indicateur non calculable n'a pas de valeur corrigée.
+
+**Repli** : si ERA5 ou la correction échoue, le diagnostic continue avec MRI brut (`corrige: false`), l'erreur est écrite dans les logs et les anciennes valeurs corrigées de la sélection sont effacées. Format du résultat : voir [`contrat-interface.md`](contrat-interface.md), section 3.

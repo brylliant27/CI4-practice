@@ -14,6 +14,8 @@ Le module ne se connecte ni à la base ni à l'API. Il reçoit des séries et re
 |---|---|---|
 | `indicateurs.py` | Une fonction par indicateur et la liste `INDICATEURS` | DATA (c'est le seul fichier à modifier pour ajouter un indicateur) |
 | `calculer.py` | Lit le JSON envoyé par le PHP, applique `calculer_indicateur` (jours rangés par année, une valeur par année, moyenne par période) à chaque indicateur, répond en JSON | DATA et DEV ensemble (l'entrée et la sortie sont le contrat entre les deux pôles) |
+| `correction.py` | Corrige les projections de MRI par la méthode des anomalies (ERA5 − MRI sur la référence, valeurs annuelles bornées à 0). Python pur, même échange JSON sur stdin/stdout. Appelé par `ModuleCalcul::corriger()` | DATA et DEV ensemble |
+| `test_correction.py` | Tests unitaires de `correction.py` : `python calcul/test_correction.py` | DATA et DEV ensemble |
 
 Ces deux fichiers viennent du dossier de travail du pôle DATA. `indicateurs.py` est repris tel quel. Dans `calculer.py`, la fonction de calcul `calculer_indicateur` est reprise sans changement. Seuls l'entrée et la sortie ont été remplacées : le module reçoit les séries du PHP au lieu d'appeler la base et l'API lui-même.
 

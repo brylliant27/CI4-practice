@@ -79,7 +79,7 @@ http://localhost:8080/series/json?commune=13&debut=2011-01-01&fin=2020-12-31
 
 ## 3. Résultat du module de calcul (DATA → DEV)
 
-Le module `calcul/calculer.py` répond par **une ligne JSON**. Un appel traite les périodes d'**une seule source** : l'application le lance une fois pour MRI (toutes les périodes), puis une fois pour ERA5 (les périodes de référence).
+Le module `calcul/calculer.py` répond par **une ligne JSON**. Un appel traite les périodes d'**une seule source** : l'application le lance une fois pour MRI (toutes les périodes), puis une fois pour ERA5 (les périodes de référence). Un second module, `calcul/correction.py`, corrige ensuite les projections de MRI (voir « Correction des projections par les anomalies »).
 
 ```json
 {"statut": "ok",
@@ -110,32 +110,68 @@ Le module `calcul/calculer.py` répond par **une ligne JSON**. Un appel traite l
 
 ### La source n'est pas dans le JSON
 
-Le module ne connaît pas la source de ses séries. **La source est celle de l'appel** : le PHP sait quel appel (MRI ou ERA5) a produit quelle réponse. Il l'enregistre dans la colonne `id_modele` de la base et l'ajoute à chaque valeur de la clé `annuel` du résultat de `ServiceDiagnostic::executer()` (voir plus bas).
+Le module ne connaît pas la source de ses séries. **La source est celle de l'appel** : le PHP sait quel appel (MRI ou ERA5) a produit quelle réponse. Il l'enregistre dans la colonne `id_modele` de la base et l'écrit dans le champ `source` de chaque période de la clé `resultats` de `ServiceDiagnostic::executer()` (voir plus bas).
 
 | Source | `dim_modele.code` | Périodes | Où lire les valeurs |
 |---|---|---|---|
-| MRI | `MRI_AGCM3_2_S` | toutes (référence et projection) | la clé `annuel` de `executer()` ; la base |
-| ERA5 | `era5_seamless` | références seulement | la clé `annuel` de `executer()` ; la base (`id_modele` d'ERA5) |
+| MRI (brut) | `MRI_AGCM3_2_S` | toutes (référence et projection) | la base ; champ `brut` des projections de `resultats` |
+| ERA5 | `era5_seamless` | références seulement | la base ; références de `resultats` |
+| MRI corrigé | `MRI_anomalie_corrige` | projections seulement | la base ; projections de `resultats` |
 
-### Valeurs année par année renvoyées par `executer()`
+### Correction des projections par les anomalies
 
-Le tableau renvoyé par `ServiceDiagnostic::executer()` contient une clé `annuel` : pour **chaque indicateur** (même non calculable, alors sa liste est vide), la liste des valeurs de chaque année, **MRI d'abord puis ERA5**, avec le code du modèle sur chaque ligne.
+Le module `calcul/correction.py` (Python pur, sans base ni réseau) recale les projections de MRI sur les observations ERA5. Il reçoit les résultats MRI et ERA5 du module de calcul et la liste des périodes avec leur `type_periode`.
+
+Pour chaque indicateur calculable des deux côtés :
+
+1. `moyenne_ERA5` = moyenne de **toutes les valeurs annuelles** des périodes de type `reference` (par exemple 2000-2019), idem `moyenne_MRI` sur les mêmes périodes ;
+2. `delta = moyenne_ERA5 − moyenne_MRI` (écart **additif**, pour les 7 indicateurs) ;
+3. pour chaque année de projection : `valeur corrigée = max(0, valeur MRI + delta)` (une valeur ne peut pas être négative) ;
+4. la valeur d'une période = **moyenne de ses années corrigées**, arrondie à 1 décimale ;
+5. `evolution` = moyenne corrigée de la projection − `moyenne_ERA5`.
+
+Les périodes de référence et de projection sont lues dans `dim_temps` (`type_periode`), jamais écrites en dur. Un indicateur non calculable (MRI ou ERA5) n'a pas de valeur corrigée.
+
+**Limites** : le module travaille sur les valeurs déjà arrondies à 1 décimale (erreur d'au plus 0,1 par valeur). Après bornage à 0, la moyenne d'une période n'est plus « MRI + delta » : c'est la moyenne des années bornées.
+
+### Résultat renvoyé par `executer()` : la clé `resultats`
+
+La clé `resultats` remplace l'ancienne clé `annuel`. Elle contient un bloc `correction` et, par indicateur (même non calculable), ses périodes.
 
 ```json
-"annuel": {
-  "jours_gel": [
-    {"modele": "MRI_AGCM3_2_S", "id_temps": 1, "annee": 2000, "valeur": 22},
-    {"modele": "MRI_AGCM3_2_S", "id_temps": 1, "annee": 2001, "valeur": 18},
-    {"modele": "era5_seamless", "id_temps": 1, "annee": 2000, "valeur": 31},
-    {"modele": "era5_seamless", "id_temps": 1, "annee": 2001, "valeur": 26}
-  ]
+"resultats": {
+  "correction": {"corrige": true, "reference": {"annee_debut": 2000, "annee_fin": 2019}, "modele": "MRI_anomalie_corrige"},
+  "indicateurs": {
+    "jours_gel": {
+      "libelle": "Jours de gel", "unite": "jours/an", "calculable": true,
+      "corrige": true,
+      "delta": {"era5": 31.9, "mri": 24.2, "valeur": 7.7},
+      "periodes": [
+        {"id_temps": 1, "libelle": "2000-2009", "type": "reference", "annee_debut": 2000, "annee_fin": 2009,
+         "source": "era5_seamless", "moyenne": 31.8, "annees": {"2000": 31, "2001": 26, "...": "..."}},
+        {"id_temps": 3, "libelle": "2030-2039", "type": "projection", "annee_debut": 2030, "annee_fin": 2039,
+         "source": "MRI_anomalie_corrige", "moyenne": 23.9, "annees": {"2030": 22.4, "...": "..."},
+         "brut": {"source": "MRI_AGCM3_2_S", "moyenne": 16.2, "annees": {"2030": 14.7, "...": "..."}},
+         "evolution": -7.9}
+      ]
+    }
+  }
 }
 ```
 
-- Ces lignes sont **exactement celles qui viennent d'être enregistrées** dans `fact_indicateur_annuel` : le JSON ne contient jamais une valeur absente de la base.
-- Si les observations ERA5 n'ont pas pu être obtenues (API indisponible, modèle absent de `dim_modele`), la liste ne contient que MRI et l'erreur est écrite dans les logs. Le diagnostic n'échoue pas.
-- `annee` et `id_temps` sont des entiers. `valeur` est arrondie à 1 décimale, comme dans le JSON du module.
-- La page de résultat n'utilise pas cette clé : `assembler()` et la vue sont inchangés.
+| Champ | Contenu |
+|---|---|
+| `corrige` (par indicateur) | `true` si les valeurs affichées sont corrigées (MRI et ERA5 calculables, correction réussie). |
+| `delta` | `{era5, mri, valeur}` de la correction ; `null` si `corrige` vaut `false`. |
+| `type` | `reference` ou `projection` (`dim_temps.type_periode`). |
+| `source` | Code du modèle des valeurs de cette période. |
+| `brut` | Projections corrigées seulement : la valeur MRI avant correction. |
+| `evolution` | Projections seulement : moyenne de la période − moyenne ERA5 de la référence. |
+| `correction` (bloc) | `corrige` vaut `true` si au moins un indicateur est corrigé ; `reference` donne l'intervalle d'années de la référence ; `modele` le code du modèle corrigé (`null` sans correction). |
+
+**Repli** : si ERA5 ou la correction échoue (API, module, modèle absent de `dim_modele`, écriture), l'erreur est écrite dans les logs et le diagnostic continue avec MRI brut : `corrige` vaut `false`, toutes les périodes ont `source` = `MRI_AGCM3_2_S`, pas de `brut`, et `evolution` = projection MRI − moyenne MRI de la référence. Rien n'est enregistré sous « MRI corrigé » et les valeurs corrigées d'un diagnostic précédent de la même sélection sont effacées.
+
+Les valeurs de `resultats` sont celles qui viennent d'être enregistrées dans `fact_indicateur_annuel` et `fact_indicateur` : le JSON ne contient jamais une valeur absente de la base. `annee` et `id_temps` sont des entiers ; les valeurs sont arrondies à 1 décimale. La page de résultat n'utilise pas encore cette clé : `assembler()` et la vue sont inchangés.
 
 ### Stockage
 
@@ -143,6 +179,8 @@ Le tableau renvoyé par `ServiceDiagnostic::executer()` contient une clé `annue
 |---|---|---|
 | `fact_indicateur` | la moyenne d'une période | session, commune, culture, période, modèle, indicateur |
 | `fact_indicateur_annuel` | la valeur d'**une année** | session, commune, culture, modèle, indicateur, **année** |
+
+Les valeurs corrigées sont enregistrées dans les deux tables sous le modèle `MRI_anomalie_corrige` (projections seulement) ; MRI brut et ERA5 restent enregistrés comme avant.
 
 `fact_indicateur_annuel` porte aussi `id_temps` (la période de l'année) et `date_calcul`. Elle est créée par la migration `2026-12-07-100000_CreateFactIndicateurAnnuel`. Elle est rattachée à la session du visiteur : l'effacement de ses données et la purge RGPD la vident comme `fact_indicateur`.
 
@@ -232,5 +270,6 @@ Elles sont détaillées dans [`decisions.md`](decisions.md) :
 | 1.0 (révision) | 2026-11-27 | **Format des séries inchangé.** Les séries sont désormais transmises au module de calcul Python du pôle DATA. Résultats attendus du jeu d'essais recalculés avec les règles du pôle DATA : gel strict (2015 : 3 → 2 jours, moyenne 2011-2020 : 1,5 → 1,0), GDD à partir de `(t_max + t_min) / 2`. |
 | 1.0 (révision) | 2026-11-30 | **Format des séries inchangé.** Module de calcul remplacé par `calcul/calculer.py` (code du pôle DATA). Jeu d'essais et tests automatiques retirés. |
 | 1.0 (révision) | 2026-12-07 | **Format des séries inchangé.** Ajout de la section 3 : le résultat du module contient désormais `annees` (valeur de chaque année) à côté de `moyenne`, qui ne change pas. Règle 5 : les périodes de référence viennent aussi des observations ERA5, au même format. |
+| 1.0 (révision) | 2026-12-08 | **Format des séries inchangé.** Correction des projections par la méthode des anomalies (`calcul/correction.py`, modèle `MRI_anomalie_corrige`). La clé `annuel` de `executer()` est remplacée par `resultats` (périodes avec `type`, `source`, `moyenne`, `annees`, `brut`, `evolution`). |
 
 Toute modification du format passe par une nouvelle version de ce document (1.1, 2.0…), annoncée aux deux pôles, et par la mise à jour de `SeriesClimat::VERSION_CONTRAT`.
