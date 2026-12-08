@@ -54,12 +54,17 @@ class ReferentielSeeder extends Seeder
             ['id_temps' => 3, 'libelle' => 'Projection 2030-2039', 'annee_debut' => 2030, 'annee_fin' => 2039, 'type_periode' => 'projection'],
             ['id_temps' => 4, 'libelle' => 'Projection 2040-2049', 'annee_debut' => 2040, 'annee_fin' => 2049, 'type_periode' => 'projection'],
         ];
-        // Un seul modèle pour le sprint 1 : AUCUN indice de confiance n'est donc affiché.
+        // Trois sources de valeurs : MRI (modèle climatique brut), ERA5 (observations des périodes de
+        // référence) et « MRI corrigé » (projections de MRI recalées sur ERA5 par la méthode des
+        // anomalies, voir calcul/correction.py). Aucun indice de confiance n'est affiché.
+        // Ces codes sont ceux utilisés par ServiceDiagnostic : ne pas les modifier ici seulement.
         $modeles = [
             ['id_modele' => 1, 'code' => 'MRI_AGCM3_2_S', 'libelle' => 'MRI-AGCM3-2-S',
                 'institut' => 'Meteorological Research Institute, Japon', 'resolution_km' => 20],
             ['id_modele' => 2,'code' => 'era5_seamless','libelle' => 'ERA5-Seamless (réanalyse)',
              'institut' => 'ECMWF / Copernicus (C3S), Union européenne','resolution_km' => 11],
+            ['id_modele' => 3, 'code' => 'MRI_anomalie_corrige', 'libelle' => 'MRI corrigé',
+                'institut' => 'Pôle DATA : MRI-AGCM3-2-S recalé sur ERA5', 'resolution_km' => null],
         ];
 
         $this->db->table('dim_commune')->upsertBatch($communes);
