@@ -5,7 +5,8 @@ namespace App\Libraries;
 use RuntimeException;
 
 /**
- * Appelle le module de calcul du pôle DATA (calcul/calculer.py).
+ * Appelle le module de calcul du pôle DATA (calcul/calculer.py) et son module de correction
+ * des projections par la méthode des anomalies (calcul/correction.py, voir corriger()).
  *
  *   PHP ──(JSON sur l'entrée standard : culture + séries du contrat v1.0)──► Python
  *   PHP ◄──(une ligne JSON sur la sortie standard : indicateurs calculés)──── Python
@@ -24,11 +25,13 @@ class ModuleCalcul
 
     private string $python;
     private string $script;
+    private string $scriptCorrection;
 
-    public function __construct(?string $python = null, ?string $script = null)
+    public function __construct(?string $python = null, ?string $script = null, ?string $scriptCorrection = null)
     {
-        $this->python = $python ?? (string) env('calcul.python', 'python');
-        $this->script = $script ?? ROOTPATH . 'calcul' . DIRECTORY_SEPARATOR . 'calculer.py';
+        $this->python           = $python ?? (string) env('calcul.python', 'python');
+        $this->script           = $script ?? ROOTPATH . 'calcul' . DIRECTORY_SEPARATOR . 'calculer.py';
+        $this->scriptCorrection = $scriptCorrection ?? ROOTPATH . 'calcul' . DIRECTORY_SEPARATOR . 'correction.py';
     }
 
     /**
@@ -52,16 +55,54 @@ class ModuleCalcul
         return $reponse['indicateurs'];
     }
 
-    /** @return array<string, mixed> la réponse JSON décodée */
-    private function executer(string $entree): array
+    /**
+     * Corrige les projections de MRI par la méthode des anomalies (calcul/correction.py) :
+     * delta = moyenne ERA5 - moyenne MRI sur TOUTES les périodes de référence, puis
+     * corrigé = max(0, MRI + delta) pour chaque année des périodes de projection.
+     *
+     * @param array<string, array<string, mixed>> $mri      indicateurs renvoyés par calculer() pour MRI (toutes les périodes)
+     * @param array<string, array<string, mixed>> $era5     indicateurs renvoyés par calculer() pour ERA5 (périodes de référence)
+     * @param list<array<string, mixed>>          $periodes lignes de dim_temps : seuls id_temps et type_periode servent
+     *
+     * @return array<string, array<string, mixed>> par code d'indicateur : calculable, message, delta {era5, mri, valeur},
+     *     periodes[id_temps] = {moyenne, annees, brut {moyenne, annees}, evolution} (projections seulement)
+     *
+     * @throws RuntimeException module introuvable, trop long, entrée refusée (aucune période de référence ou de projection) ou réponse inexploitable
+     */
+    public function corriger(array $mri, array $era5, array $periodes): array
     {
-        if (! is_file($this->script)) {
-            throw new RuntimeException("Module de calcul introuvable : {$this->script}");
+        $entree = json_encode([
+            'mri'      => $mri,
+            'era5'     => $era5,
+            'periodes' => array_map(static fn (array $p) => [
+                'id_temps'     => (int) $p['id_temps'],
+                'type_periode' => (string) $p['type_periode'],
+            ], $periodes),
+        ], JSON_THROW_ON_ERROR);
+        $reponse = $this->executer($entree, $this->scriptCorrection);
+
+        if (($reponse['statut'] ?? null) !== 'ok' || ! is_array($reponse['indicateurs'] ?? null)) {
+            throw new RuntimeException('Correction des projections : ' . ($reponse['message'] ?? 'réponse inattendue.'));
+        }
+
+        return $reponse['indicateurs'];
+    }
+
+    /**
+     * @param string|null $script le script Python à lancer (calculer.py par défaut)
+     *
+     * @return array<string, mixed> la réponse JSON décodée
+     */
+    private function executer(string $entree, ?string $script = null): array
+    {
+        $script ??= $this->script;
+        if (! is_file($script)) {
+            throw new RuntimeException("Module de calcul introuvable : {$script}");
         }
 
         // Tableau de commande : pas de shell, donc pas d'injection possible par les arguments.
         $processus = proc_open(
-            [$this->python, $this->script],
+            [$this->python, $script],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $tubes
         );
