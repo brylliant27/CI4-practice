@@ -34,11 +34,13 @@ Les séries suivent le contrat d'interface v1.0 (`docs/contrat-interface.md`). U
 
 ```json
 {"statut": "ok", "indicateurs": {"jours_gel": {"libelle": "Jours de gel", "unite": "jours/an",
-  "calculable": true, "message": null, "periodes": {"1": {"moyenne": 15.2}}}}}
+  "calculable": true, "message": null,
+  "periodes": {"1": {"moyenne": 15.0, "annees": {"2011": 14, "2012": 16, "2013": 15}}}}}}
 ```
 
 - Si une culture n'a pas le seuil dont un indicateur a besoin, cet indicateur répond `"calculable": false` avec un `message`. Les autres indicateurs sont calculés normalement.
 - La moyenne d'une période porte sur les années présentes dans la série. Une journée où la variable manque n'est pas comptée. Une année sans gel vaut `0` et entre dans la moyenne.
+- `annees` donne la valeur de chaque année de la période (clé = l'année en texte, valeur arrondie à 1 décimale). `moyenne` est calculée sur les valeurs non arrondies et ne change pas. Détail, source des valeurs et stockage : `docs/contrat-interface.md`, section 3.
 - Si l'entrée est inutilisable, le module répond `{"statut": "erreur", "message": "..."}` et se termine avec le code 1.
 
 **Règle à respecter : aucun `print()` dans `indicateurs.py`.** Tout ce qui est écrit sur la sortie standard part vers le PHP et casserait le JSON. Pour déboguer, écrire sur la sortie d'erreur : `print(..., file=sys.stderr)`. Le PHP enregistre ces messages dans `writable/logs`.

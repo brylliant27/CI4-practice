@@ -33,7 +33,7 @@ Une ligne = **une commune, un jour**. Les colonnes, dans cet ordre exact :
 2. **Valeur manquante = cellule vide** en CSV, `null` en JSON. Elle n'est **jamais remplacée par 0** : sinon un jour sans mesure deviendrait un jour de gel.
 3. **CSV** : UTF-8 sans BOM, séparateur **virgule**, décimales avec un **point**, une ligne d'en-tête.
 4. **Une série couvre une période continue** : un jour par ligne, dans l'ordre chronologique, années bissextiles comprises (29 février).
-5. **Source unique** : Open-Meteo Climate API, modèle `MRI_AGCM3_2_S`, correction de biais par défaut d'Open-Meteo (jamais désactivée). Un seul scénario d'émissions est disponible, proche du plus pessimiste.
+5. **Deux sources, un seul format** : l'Open-Meteo Climate API, modèle `MRI_AGCM3_2_S` (toutes les périodes ; correction de biais par défaut d'Open-Meteo, jamais désactivée ; un seul scénario d'émissions, proche du plus pessimiste) et, pour les périodes de **référence** seulement, les observations ERA5 de l'Open-Meteo Historical Weather API (`models=era5_seamless`). Les deux sources donnent **les mêmes colonnes et les mêmes unités** : le module de calcul reçoit des séries sans savoir d'où elles viennent.
 6. **Point de calcul** : latitude et longitude du centre de la commune, lues dans `dim_commune`.
 
 > ⚠️ **`et0`** : le champ `et0_fao_evapotranspiration_sum` renvoie bien des millimètres (ce que la fiche d'amorçage niait). Mais les valeurs paraissent élevées : 2,01 mm le 1er janvier 2015 à Toulouse. Le retour du prof les juge nettement supérieures à un calcul de Hargreaves. La colonne est livrée, mais **elle n'est affichée nulle part** tant que le pôle DATA ne l'a pas contrôlée.
@@ -77,7 +77,126 @@ http://localhost:8080/series/json?commune=13&debut=2011-01-01&fin=2020-12-31
 
 ---
 
-## 3. Décisions de l'équipe associées
+## 3. Résultat du module de calcul (DATA → DEV)
+
+Le module `calcul/calculer.py` répond par **une ligne JSON**. Un appel traite les périodes d'**une seule source** : l'application le lance une fois pour MRI (toutes les périodes), puis une fois pour ERA5 (les périodes de référence).
+
+```json
+{"statut": "ok",
+ "indicateurs": {
+   "<code_indicateur>": {
+     "libelle": "Jours de gel", "unite": "jours/an", "calculable": true, "message": null,
+     "periodes": {
+       "<id_temps>": {"moyenne": 21.6,
+                      "annees": {"2000": 22, "2001": 18, "...": "..."}}
+     }
+   }
+ }}
+```
+
+| Champ | Contenu |
+|---|---|
+| `periodes` | Un objet par période de `dim_temps`, clé = `id_temps` (en texte). **Vide** si `calculable` vaut `false`. |
+| `moyenne` | Moyenne de la période, arrondie à 1 décimale. **Inchangée** : c'est la même valeur qu'avant l'ajout de `annees`. |
+| `annees` | Valeur de l'indicateur pour **chaque année de la période**, clé = l'année en texte (`"2010"`), arrondie à 1 décimale. |
+
+### Règles
+
+1. **La moyenne est calculée sur les valeurs annuelles non arrondies**, puis arrondie une fois. La moyenne de `annees` peut donc différer de `moyenne` d'au plus 0,1.
+2. **Une année absente de la série** (aucune ligne pour cette année) n'apparaît pas dans `annees` et n'entre pas dans la moyenne.
+3. **Une journée où la variable manque** n'est pas comptée : la valeur de l'année porte sur les journées disponibles. Le module ne signale pas le nombre de journées manquantes.
+4. **Une année dont toutes les valeurs sont `null`** n'a pas de traitement particulier : elle reçoit ce que donne la fonction sur zéro journée exploitable (`0` pour un comptage ou un cumul) et **entre dans la moyenne**. À corriger côté DATA si l'équipe retient la règle D3 (« exclue de la moyenne »).
+5. **Une période sans aucune journée** rend tous les indicateurs non calculables (`calculable` : `false` et `message`).
+
+### La source n'est pas dans le JSON
+
+Le module ne connaît pas la source de ses séries. **La source est celle de l'appel** : le PHP sait quel appel (MRI ou ERA5) a produit quelle réponse, et l'enregistre dans la colonne `id_modele` de la base.
+
+| Source | `dim_modele.code` | Périodes | Où lire les valeurs |
+|---|---|---|---|
+| MRI | `MRI_AGCM3_2_S` | toutes (référence et projection) | le JSON du module (`$calcules` de `ServiceDiagnostic::executer()`) ; la base |
+| ERA5 | `era5_seamless` | références seulement | **la base seulement** (`fact_indicateur` et `fact_indicateur_annuel`, `id_modele` d'ERA5) |
+
+### Stockage
+
+| Table | Une ligne = | Clé primaire |
+|---|---|---|
+| `fact_indicateur` | la moyenne d'une période | session, commune, culture, période, modèle, indicateur |
+| `fact_indicateur_annuel` | la valeur d'**une année** | session, commune, culture, modèle, indicateur, **année** |
+
+`fact_indicateur_annuel` porte aussi `id_temps` (la période de l'année) et `date_calcul`. Elle est créée par la migration `2026-12-07-100000_CreateFactIndicateurAnnuel`. Elle est rattachée à la session du visiteur : l'effacement de ses données et la purge RGPD la vident comme `fact_indicateur`.
+
+### Exemple : `jours_gel`, période 2000-2009
+
+Valeurs d'illustration (pas issues d'un vrai appel), pour montrer la forme :
+
+```json
+{
+ "statut": "ok",
+ "indicateurs": {
+  "jours_gel": {
+   "libelle": "Jours de gel",
+   "unite": "jours/an",
+   "calculable": true,
+   "message": null,
+   "periodes": {
+    "1": {
+     "moyenne": 21.6,
+     "annees": {
+      "2000": 22,
+      "2001": 18,
+      "2002": 25,
+      "2003": 21,
+      "2004": 27,
+      "2005": 19,
+      "2006": 17,
+      "2007": 23,
+      "2008": 20,
+      "2009": 24
+     }
+    }
+   }
+  }
+ }
+}
+```
+
+Le même indicateur lu sur les observations ERA5, même forme, mêmes clés, autres valeurs (la source est l'appel, voir plus haut) :
+
+```json
+{
+ "statut": "ok",
+ "indicateurs": {
+  "jours_gel": {
+   "libelle": "Jours de gel",
+   "unite": "jours/an",
+   "calculable": true,
+   "message": null,
+   "periodes": {
+    "1": {
+     "moyenne": 28.3,
+     "annees": {
+      "2000": 31,
+      "2001": 26,
+      "2002": 35,
+      "2003": 28,
+      "2004": 33,
+      "2005": 24,
+      "2006": 22,
+      "2007": 30,
+      "2008": 25,
+      "2009": 29
+     }
+    }
+   }
+  }
+ }
+}
+```
+
+---
+
+## 4. Décisions de l'équipe associées
 
 Elles sont détaillées dans [`decisions.md`](decisions.md) :
 
@@ -85,12 +204,13 @@ Elles sont détaillées dans [`decisions.md`](decisions.md) :
 - **valeur manquante** : journée ignorée, jamais remplacée par 0 (D3) ;
 - **horizons** : 2011-2020 (référence) et 2041-2050 (projection), 10 ans chacun (D4, point ouvert avec le pôle DATA).
 
-## 4. Historique
+## 5. Historique
 
 | Version | Date | Changement |
 |---|---|---|
 | 1.0 | 2026-11-24 | Première version versionnée : colonnes du schéma en étoile, `id_commune`, dates ISO, valeurs manquantes vides, échantillon réel régénéré, jeu d'essais. |
 | 1.0 (révision) | 2026-11-27 | **Format des séries inchangé.** Les séries sont désormais transmises au module de calcul Python du pôle DATA. Résultats attendus du jeu d'essais recalculés avec les règles du pôle DATA : gel strict (2015 : 3 → 2 jours, moyenne 2011-2020 : 1,5 → 1,0), GDD à partir de `(t_max + t_min) / 2`. |
 | 1.0 (révision) | 2026-11-30 | **Format des séries inchangé.** Module de calcul remplacé par `calcul/calculer.py` (code du pôle DATA). Jeu d'essais et tests automatiques retirés. |
+| 1.0 (révision) | 2026-12-07 | **Format des séries inchangé.** Ajout de la section 3 : le résultat du module contient désormais `annees` (valeur de chaque année) à côté de `moyenne`, qui ne change pas. Règle 5 : les périodes de référence viennent aussi des observations ERA5, au même format. |
 
 Toute modification du format passe par une nouvelle version de ce document (1.1, 2.0…), annoncée aux deux pôles, et par la mise à jour de `SeriesClimat::VERSION_CONTRAT`.

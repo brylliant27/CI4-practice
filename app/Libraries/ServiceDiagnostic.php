@@ -4,6 +4,7 @@ namespace App\Libraries;
 
 use App\Models\CommuneModel;
 use App\Models\CultureModel;
+use App\Models\FactIndicateurAnnuelModel;
 use App\Models\FactIndicateurModel;
 use App\Models\ModeleModel;
 use App\Models\TempsModel;
@@ -87,6 +88,15 @@ class ServiceDiagnostic
         $table = model(FactIndicateurModel::class);
         $table->remplacer($idSession, $idCommune, $idCulture, $modele['id_modele'], $faits);
 
+        // 5 bis : les mêmes indicateurs, année par année (fact_indicateur_annuel), pour MRI
+        model(FactIndicateurAnnuelModel::class)->remplacer(
+            $idSession,
+            $idCommune,
+            $idCulture,
+            $modele['id_modele'],
+            $this->valeursAnnuelles($calcules)
+        );
+
         // 6 : relecture de la table de faits jointe à Dim_Temps (c'est elle qu'on affiche)
         $lus = $table->lire($idSession, $idCommune, $idCulture, $modele['id_modele']);
          // 7 (en plus, ERA5) : indicateurs des périodes de référence calculés sur les observations.
@@ -100,6 +110,34 @@ class ServiceDiagnostic
             'horizons'    => $horizons,
             'indicateurs' => $this->assembler($lus, $calcules, $culture),
         ];
+    }
+
+    /**
+     * Met à plat les valeurs année par année de la réponse du module de calcul, au format
+     * attendu par FactIndicateurAnnuelModel::remplacer(). Même règle que pour les moyennes :
+     * un indicateur non calculable (seuil absent) ne produit aucune ligne.
+     *
+     * @param array<string, array<string, mixed>> $calcules réponse du module (periodes[id_temps] = {moyenne, annees})
+     *
+     * @return list<array{id_temps: int, code_indicateur: string, annee: int, valeur: float|int|null}>
+     */
+    private function valeursAnnuelles(array $calcules): array
+    {
+        $valeurs = [];
+        foreach ($calcules as $code => $indicateur) {
+            foreach ($indicateur['calculable'] ? $indicateur['periodes'] : [] as $idTemps => $periode) {
+                foreach ($periode['annees'] ?? [] as $annee => $valeur) {
+                    $valeurs[] = [
+                        'id_temps'        => (int) $idTemps,
+                        'code_indicateur' => $code,
+                        'annee'           => (int) $annee,
+                        'valeur'          => $valeur,
+                    ];
+                }
+            }
+        }
+
+        return $valeurs;
     }
 
     /**
@@ -169,6 +207,14 @@ class ServiceDiagnostic
                 (int) $culture['id_culture'],
                 $modele['id_modele'],
                 $faits
+            );
+            // et les valeurs année par année des périodes de référence, sous le modèle ERA5
+            model(FactIndicateurAnnuelModel::class)->remplacer(
+                $idSession,
+                (int) $commune['id_commune'],
+                (int) $culture['id_culture'],
+                $modele['id_modele'],
+                $this->valeursAnnuelles($calcules)
             );
         } catch (RuntimeException $e) {
             log_message('error', "Observations ERA5 ignorées pour la commune {$commune['id_commune']} (MRI seul) : " . $e->getMessage());

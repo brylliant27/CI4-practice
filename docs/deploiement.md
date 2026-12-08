@@ -76,6 +76,7 @@ Le `.env` ne passe jamais par Git ni par la messagerie de l'équipe.
 - **Tables déjà créées par le script SQL du pôle DATA :** ne pas lancer `migrate`, qui échouerait sur « table already exists ». Les deux schémas sont compatibles : mêmes tables, même clé de `fact_indicateur`. Vérifier seulement avec DATA :
   - que les référentiels sont remplis ;
   - quelles périodes contient `dim_temps` (l'application attend une période de référence et une période d'horizon).
+- **Table des valeurs année par année (`fact_indicateur_annuel`) :** elle doit exister, sinon le diagnostic échoue. Elle est créée par la migration `CreateFactIndicateurAnnuel`, qui ne crée la table que si elle n'existe pas. Si la table `migrations` référence déjà `CreateSchemaEtoile`, `php spark migrate` ne lance que cette migration. Sinon, créer la table à la main avec la structure de la migration. `php spark deploiement:verifier` contrôle sa présence.
 
 ### 6. Vérifier le serveur
 

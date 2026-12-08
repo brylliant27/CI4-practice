@@ -36,7 +36,7 @@ class ModuleCalcul
      * @param list<array{id_temps: int, libelle: string, annee_debut: int, annee_fin: int, series: list<array<string, mixed>>}> $periodes
      *
      * @return array<string, array<string, mixed>> par code d'indicateur :
-     *     libelle, unite, calculable, message, periodes[id_temps] = {moyenne}
+     *     libelle, unite, calculable, message, periodes[id_temps] = {moyenne, annees[annee] = valeur}
      *
      * @throws RuntimeException module introuvable, trop long, ou réponse inexploitable
      */

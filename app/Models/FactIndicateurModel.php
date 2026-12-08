@@ -88,19 +88,35 @@ class FactIndicateurModel extends Model
             ->get()->getResultArray();
     }
 
-    /** Droit à l'effacement : supprime UNIQUEMENT les lignes de cette session. */
+    /**
+     * Droit à l'effacement : supprime UNIQUEMENT les lignes de cette session,
+     * dans fact_indicateur ET dans fact_indicateur_annuel.
+     *
+     * @return int le nombre de lignes de fact_indicateur supprimées (celui que la page affiche)
+     */
     public function effacerSession(string $idSession): int
     {
         $this->builder()->where('id_session', $idSession)->delete();
+        $effaces = $this->db->affectedRows(); // à lire AVANT la 2e suppression, qui écraserait ce nombre
 
-        return $this->db->affectedRows();
+        model(FactIndicateurAnnuelModel::class)->effacerSession($idSession);
+
+        return $effaces;
     }
 
-    /** Purge RGPD : supprime les résultats calculés avant la date donnée. */
+    /**
+     * Purge RGPD : supprime les résultats calculés avant la date donnée,
+     * dans fact_indicateur ET dans fact_indicateur_annuel.
+     *
+     * @return int le nombre de lignes de fact_indicateur supprimées
+     */
     public function purgerAvant(string $dateLimite): int
     {
         $this->builder()->where('date_calcul <', $dateLimite)->delete();
+        $purges = $this->db->affectedRows();
 
-        return $this->db->affectedRows();
+        model(FactIndicateurAnnuelModel::class)->purgerAvant($dateLimite);
+
+        return $purges;
     }
 }

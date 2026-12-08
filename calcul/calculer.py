@@ -10,7 +10,11 @@ Module de calcul du pôle DATA, appelé par l'application PHP (pôle DEV) à cha
     Les séries suivent le contrat d'interface v1.0 (colonnes t_min, t_max, t_moy, precip, et0).
   - le module répond sur la sortie standard par UNE ligne JSON :
       {"statut": "ok", "indicateurs": {code: {"libelle", "unite", "calculable", "message",
-                                              "periodes": {id_temps: {"moyenne"}}}}}
+                                              "periodes": {id_temps: {"moyenne": x,
+                                                                      "annees": {"2010": v, "2011": v, ...}}}}}}
+    "moyenne" est la moyenne de la période ; "annees" donne la valeur de chaque année de la période
+    (arrondie à 1 décimale, comme la moyenne). La moyenne est calculée sur les valeurs annuelles
+    NON arrondies, exactement comme avant l'ajout de "annees".
     ou, si l'entrée est inutilisable : {"statut": "erreur", "message": "..."}
 
 Le module ne touche ni à la base ni à l'API : il reçoit des séries, renvoie des nombres.
@@ -94,7 +98,9 @@ def calculer(demande):
             sortie["message"] = str(e)
         else:
             for id_temps, r in resultats.items():
-                sortie["periodes"][str(id_temps)] = {"moyenne": r["moyenne"]}
+                # "moyenne" ne change pas ; "annees" = la valeur de chaque année (clé JSON = texte, donc "2010")
+                annees = {str(annee): round(valeur, 1) for annee, valeur in sorted(r["par_annee"].items())}
+                sortie["periodes"][str(id_temps)] = {"moyenne": r["moyenne"], "annees": annees}
         resultat[code] = sortie
     return resultat
 

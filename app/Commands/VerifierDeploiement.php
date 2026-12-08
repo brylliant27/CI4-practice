@@ -59,6 +59,7 @@ class VerifierDeploiement extends BaseCommand
                 $compte[] = $table . ' = ' . $db->table($table)->countAllResults();
             }
             $db->table('fact_indicateur')->countAllResults(); // la table de faits doit exister
+            $db->table('fact_indicateur_annuel')->countAllResults(); // et celle des valeurs année par année
 
             return implode(', ', $compte);
         });
