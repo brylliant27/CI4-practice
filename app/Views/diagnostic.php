@@ -12,6 +12,32 @@ $futur     = $horizons[count($horizons) - 1];
 /** Source affichée telle qu'écrite par le pôle DATA ; « a_completer » devient « non sourcé ». */
 $source = trim(str_replace('a_completer', 'non sourcé', (string) ($culture['source'] ?? '')));
 $source = $source === '' ? 'non sourcé' : $source;
+
+/*
+ * Courbes d'évolution (pôle DATA, sprint 2).
+ * Pour chaque indicateur, on range les valeurs année par année en trois séries :
+ *   - « passe »  : périodes de référence (ERA5 si la correction a marché, sinon MRI brut)
+ *   - « futur »  : périodes de projection (MRI corrigé si possible, sinon MRI brut)
+ *   - « brut »   : projections MRI avant correction, pour montrer l'effet de la correction
+ * Format : [année => valeur]. Le JavaScript en bas de page en fait un graphique.
+ */
+$courbes = [];
+foreach ($resultats['indicateurs'] ?? [] as $code => $res) {
+    if (! $res['calculable'] || $res['periodes'] === []) {
+        continue; // indicateur non calculable : pas de courbe
+    }
+    $courbe = ['corrige' => $res['corrige'], 'unite' => $res['unite'], 'passe' => [], 'futur' => [], 'brut' => []];
+    foreach ($res['periodes'] as $p) {
+        $serie = $p['type'] === 'reference' ? 'passe' : 'futur';
+        foreach ($p['annees'] as $annee => $valeur) {
+            $courbe[$serie][(int) $annee] = $valeur;
+        }
+        foreach ($p['brut']['annees'] ?? [] as $annee => $valeur) {
+            $courbe['brut'][(int) $annee] = $valeur;
+        }
+    }
+    $courbes[$code] = $courbe;
+}
 ?>
 <?= $this->extend('layout') ?>
 
@@ -63,6 +89,13 @@ $source = $source === '' ? 'non sourcé' : $source;
             <?php endforeach ?>
         </div>
 
+        <?php if (isset($courbes[$ind['code']])): ?>
+            <div class="courbe">
+                <canvas id="courbe-<?= esc($ind['code']) ?>"
+                        aria-label="Évolution année par année : <?= esc($ind['libelle']) ?>" role="img"></canvas>
+            </div>
+        <?php endif ?>
+
         <p class="verdict"><?= esc($ind['evolution']) ?></p>
         <?php if ($ind['note'] !== null): ?>
             <p class="discret"><?= esc($ind['note']) ?></p>
@@ -109,5 +142,12 @@ $source = $source === '' ? 'non sourcé' : $source;
         </form>
     </div>
 </section>
+
+<?php if ($courbes !== []): ?>
+<?php // Les données passent du PHP au JavaScript en JSON. JSON_HEX_TAG empêche un « </script> » de casser la page. ?>
+<script id="donnees-courbes" type="application/json"><?= json_encode($courbes, JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+<script src="<?= base_url('js/chart.umd.min.js') ?>"></script>
+<script src="<?= base_url('js/courbes.js') ?>"></script>
+<?php endif ?>
 
 <?= $this->endSection() ?>

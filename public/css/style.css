@@ -106,3 +106,5 @@ td.nombre { font-variant-numeric: tabular-nums; white-space: nowrap; }
     select, input { min-width: 0; width: 100%; }
     .formulaire label { width: 100%; }
 }
+/* Courbes d'évolution (public/js/courbes.js) : Chart.js prend la taille de ce bloc */
+.courbe { position: relative; height: 280px; margin: 1rem 0; }
