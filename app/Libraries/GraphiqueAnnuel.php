@@ -97,6 +97,8 @@ final class GraphiqueAnnuel
             ...$this->bandes(),
             ...$this->axeValeurs(),
             ...$this->axeAnnees(),
+            ...$this->moyennes(),
+            ...$this->courbes(),
         ];
 
         return '<svg class="graphique" viewBox="0 0 ' . self::LARGEUR . ' ' . self::HAUTEUR . '"'
@@ -169,6 +171,85 @@ final class GraphiqueAnnuel
         }
 
         return $elements;
+    }
+
+    /** Moyenne de chaque période : un trait horizontal sur toute la largeur de la période. */
+    private function moyennes(): array
+    {
+        $elements = [];
+        foreach ($this->periodes as $p) {
+            $y          = self::n($this->y((float) $p['moyenne']));
+            $elements[] = '<line class="moyenne ' . ($p['type'] === 'reference' ? 'ref' : 'fut') . '"'
+                . ' x1="' . self::n($this->x((int) $p['annee_debut'])) . '" y1="' . $y
+                . '" x2="' . self::n($this->x((int) $p['annee_fin'] + 1)) . '" y2="' . $y . '">'
+                . '<title>Moyenne ' . $p['annee_debut'] . '-' . $p['annee_fin'] . ' : '
+                . fr_nombre($p['moyenne']) . ' ' . esc($this->unite) . '</title></line>';
+        }
+
+        return $elements;
+    }
+
+    /**
+     * Les courbes : MRI avant correction en pointillés (dessous), puis les valeurs affichées,
+     * et un point par année. Survoler un point affiche l'année et sa valeur (balise <title>).
+     */
+    private function courbes(): array
+    {
+        $affichees = []; // [année, valeur, 'ref' ou 'fut']
+        $brutes    = [];
+        foreach ($this->periodes as $p) {
+            $type = $p['type'] === 'reference' ? 'ref' : 'fut';
+            foreach ($p['annees'] as $annee => $valeur) {
+                $affichees[] = [(int) $annee, $valeur, $type];
+            }
+            foreach ($p['brut']['annees'] ?? [] as $annee => $valeur) {
+                $brutes[] = [(int) $annee, $valeur, 'brut'];
+            }
+        }
+
+        $elements = [];
+        foreach ([...self::morceaux($brutes), ...self::morceaux($affichees)] as $morceau) {
+            $coordonnees = array_map(fn (array $point) => self::n($this->x($point[0] + 0.5)) . ',' . self::n($this->y((float) $point[1])), $morceau);
+            $elements[]  = '<polyline class="courbe ' . $morceau[0][2] . '" points="' . implode(' ', $coordonnees) . '"/>';
+        }
+
+        foreach ($affichees as [$annee, $valeur, $type]) {
+            if ($valeur === null) {
+                continue;
+            }
+            $elements[] = '<circle class="point ' . $type . '" cx="' . self::n($this->x($annee + 0.5)) . '" cy="' . self::n($this->y((float) $valeur))
+                . '" r="3"><title>' . $annee . ' : ' . fr_nombre($valeur) . ' ' . esc($this->unite) . '</title></circle>';
+        }
+
+        return $elements;
+    }
+
+    /**
+     * Coupe une suite de points en morceaux continus : on ne relie pas deux années séparées par un trou
+     * (2019 et 2030, ou une valeur manquante), ni une référence à une projection.
+     *
+     * @param list<array{0: int, 1: float|int|null, 2: string}> $points triés par année
+     *
+     * @return list<list<array{0: int, 1: float|int, 2: string}>>
+     */
+    private static function morceaux(array $points): array
+    {
+        $morceaux = [];
+        $courant  = [];
+        foreach ($points as $point) {
+            $precedent = $courant === [] ? null : $courant[count($courant) - 1];
+            if ($point[1] === null || ($precedent !== null && ($point[0] !== $precedent[0] + 1 || $point[2] !== $precedent[2]))) {
+                $morceaux[] = $courant;
+                $courant    = [];
+            }
+            if ($point[1] !== null) {
+                $courant[] = $point;
+            }
+        }
+        $morceaux[] = $courant;
+
+        // Une courbe a besoin d'au moins deux points (une année isolée garde son point, sans trait)
+        return array_values(array_filter($morceaux, static fn (array $m) => count($m) >= 2));
     }
 
     /** Toutes les valeurs dessinées (MRI avant correction compris) : l'échelle doit toutes les contenir. */
