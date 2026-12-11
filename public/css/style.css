@@ -134,6 +134,9 @@ th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--
 thead th { background: #eef3ee; }
 td.nombre { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+details { margin-top: 1rem; }
+summary { cursor: pointer; font-weight: 600; color: var(--vert); }
+
 .sources dt { font-weight: 700; margin-top: .6rem; }
 .sources dd { margin: .1rem 0 0; }
 

@@ -1,7 +1,9 @@
 <?php
 
+use App\Libraries\ClimateApi;
 use App\Libraries\GraphiqueAnnuel;
 use App\Libraries\Indicateurs;
+use App\Libraries\ServiceDiagnostic;
 
 /**
  * @var array<string, mixed>                $commune
@@ -21,6 +23,16 @@ $annees = static function (string $type) use ($ind): string {
 
     return $periodes === [] ? '?' : min(array_column($periodes, 'annee_debut')) . '-' . max(array_column($periodes, 'annee_fin'));
 };
+
+// Nom lisible de la source d'une période (champ « source » de resultats : un code de dim_modele)
+$nomsSources = [
+    ClimateApi::MODELE_OBSERVATIONS   => 'Observations (ERA5)',
+    ServiceDiagnostic::MODELE_CORRIGE => $modele['libelle'] . ' corrigé',
+    ClimateApi::MODELE_DEFAUT         => $modele['libelle'] . ' (brut)',
+];
+
+// Écart signé : « +1,3 », « -0,5 », ou « — » s'il n'y en a pas
+$signe = static fn ($valeur): string => $valeur === null ? '—' : ($valeur > 0 ? '+' : '') . fr_nombre($valeur);
 
 // Onglets : les indicateurs calculés que le contrôleur accepte (ceux décrits dans Indicateurs.php)
 $onglets = array_intersect(Indicateurs::ordre(array_keys($resultats['indicateurs'])), array_keys(Indicateurs::DEFINITIONS));
@@ -88,6 +100,7 @@ $source = $source === '' ? 'non sourcé' : $source;
             'Valeur de l\'indicateur chaque année, en ' . $ind['unite'] . ' : en bleu le passé ' . $annees('reference')
                 . ($corrige ? ' (observations ERA5)' : ' (modèle)') . ', en orange les projections ' . $annees('projection')
                 . ($corrige ? ' (modèle corrigé), en gris pointillé le modèle avant correction.' : ' (modèle).')
+                . ' Les valeurs sont détaillées dans les tableaux sous le graphique.'
         ) ?>
         <ul class="legende">
             <?php if ($corrige): ?>
@@ -108,17 +121,84 @@ $source = $source === '' ? 'non sourcé' : $source;
         <?php if ($affichage['note'] !== null): ?>
             <p class="discret"><?= esc($affichage['note']) ?></p>
         <?php endif ?>
+
+        <h3>Moyenne par décennie</h3>
+        <div class="tableau-defilant">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Décennie</th>
+                        <th scope="col">Source des valeurs</th>
+                        <th scope="col">Moyenne</th>
+                        <th scope="col">Écart à <?= $annees('reference') ?></th>
+                        <?php if ($corrige): ?><th scope="col">Avant correction</th><?php endif ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($ind['periodes'] as $p): ?>
+                        <tr>
+                            <th scope="row"><?= $p['annee_debut'] ?>-<?= $p['annee_fin'] ?></th>
+                            <td><?= esc($nomsSources[$p['source']] ?? $p['source']) ?></td>
+                            <td class="nombre"><?= fr_nombre($p['moyenne']) ?> <?= esc($ind['unite']) ?></td>
+                            <td class="nombre"><?= $p['type'] === 'reference' ? 'référence' : $signe($p['evolution'] ?? null) ?></td>
+                            <?php if ($corrige): ?>
+                                <td class="nombre"><?= isset($p['brut']) ? fr_nombre($p['brut']['moyenne']) . ' ' . esc($ind['unite']) : '—' ?></td>
+                            <?php endif ?>
+                        </tr>
+                    <?php endforeach ?>
+                </tbody>
+            </table>
+        </div>
+
+        <details>
+            <summary>Valeurs année par année</summary>
+            <div class="tableau-defilant">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Année</th>
+                            <th scope="col">Valeur (<?= esc($ind['unite']) ?>)</th>
+                            <th scope="col">Source</th>
+                            <?php if ($corrige): ?><th scope="col">Avant correction</th><?php endif ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($ind['periodes'] as $p): ?>
+                            <?php foreach ($p['annees'] as $annee => $valeur): ?>
+                                <tr>
+                                    <th scope="row"><?= $annee ?></th>
+                                    <td class="nombre"><?= fr_nombre($valeur) ?></td>
+                                    <td><?= esc($nomsSources[$p['source']] ?? $p['source']) ?></td>
+                                    <?php if ($corrige): ?>
+                                        <td class="nombre"><?= fr_nombre($p['brut']['annees'][$annee] ?? null) ?></td>
+                                    <?php endif ?>
+                                </tr>
+                            <?php endforeach ?>
+                        <?php endforeach ?>
+                    </tbody>
+                </table>
+            </div>
+        </details>
     <?php endif ?>
 </section>
 
 <section class="carte avertissement">
-    <h2>⚠️ Fiez-vous à l'évolution, pas aux nombres</h2>
-    <p>On peut vérifier les modèles sur le passé, car on y connaît les températures réellement mesurées.
-       Sur ces années-là, ils annoncent <strong>moins de jours de gel qu'il n'y en a eu en réalité</strong>.
-       Les données sont réglées pour que les températures moyennes soient justes, mais ce réglage adoucit
-       les nuits les plus froides.</p>
-    <p>Le nombre de la période de référence est donc trop bas, et celui de l'horizon 2050 l'est très probablement
-       aussi. En revanche, l'<strong>évolution</strong> entre les deux périodes reste la donnée la plus fiable.</p>
+    <h2>Comment lire ces valeurs ?</h2>
+    <?php if ($corrige): ?>
+        <p>Un modèle climatique ne reproduit pas exactement le climat passé. Sur <?= $annees('reference') ?>, pour cet
+           indicateur, le modèle <?= esc($modele['libelle']) ?> donne en moyenne <?= fr_nombre($ind['delta']['mri']) ?>
+           <?= esc($ind['unite']) ?>, alors que les observations (ERA5) donnent <?= fr_nombre($ind['delta']['era5']) ?>
+           <?= esc($ind['unite']) ?>.</p>
+        <p>Chaque année projetée par le modèle est donc décalée de cet écart (<strong><?= $signe($ind['delta']['valeur']) ?>
+           <?= esc($ind['unite']) ?></strong>), sans descendre sous 0. On garde l'évolution prévue par le modèle, mais
+           on la fait partir du niveau réellement observé : c'est la « méthode des anomalies ».</p>
+    <?php else: ?>
+        <p>Ce sont les valeurs brutes du modèle <?= esc($modele['libelle']) ?>. Un modèle ne reproduit pas exactement
+           le climat passé : il peut, par exemple, annoncer moins de jours de gel qu'il n'y en a eu. Les nombres
+           peuvent donc être décalés ; l'<strong>évolution</strong> entre les périodes est plus fiable.</p>
+    <?php endif ?>
+    <p>Une projection n'est pas une prévision : la valeur d'une année précise ne se réalisera pas telle quelle.
+       Regardez la tendance d'une décennie à l'autre plutôt que les pics d'une année.</p>
 </section>
 
 <section class="carte">
@@ -128,13 +208,18 @@ $source = $source === '' ? 'non sourcé' : $source;
         <dd>Open-Meteo Climate API, modèle <?= esc($modele['libelle']) ?>
             (<?= esc($modele['institut']) ?>, maille d'environ <?= esc((string) $modele['resolution_km']) ?> km).
             <strong>Un seul modèle</strong> est interrogé : l'incertitude entre modèles n'est pas encore mesurée.</dd>
+        <dt>Observations du passé</dt>
+        <dd>Open-Meteo Historical Weather API, réanalyse ERA5-Seamless (Copernicus / ECMWF) : elle reconstitue
+            le temps qu'il a fait à partir des mesures. Elle sert de référence et de base à la correction des projections.</dd>
         <dt>Scénario d'émissions</dt>
         <dd>Open-Meteo ne propose qu'un seul scénario, proche du plus pessimiste.</dd>
         <dt>Point de calcul</dt>
         <dd>Centre de la commune : <?= fr_nombre($commune['latitude'], 2) ?>° N, <?= fr_nombre($commune['longitude'], 2) ?>° E.</dd>
         <dt>Calcul des indicateurs</dt>
-        <dd>Module Python du pôle DATA (<code>calcul/indicateurs.py</code>), appliqué aux séries Open-Meteo.
-            Seule la moyenne par période est conservée.</dd>
+        <dd>Module Python du pôle DATA (<code>calcul/indicateurs.py</code>), appliqué aux séries Open-Meteo, puis
+            correction des projections (<code>calcul/correction.py</code>). Les séries météo ne sont pas conservées :
+            seuls les résultats (valeur de chaque année, moyenne de chaque décennie) sont enregistrés, pour votre
+            session uniquement.</dd>
         <dt>Seuils de « <?= esc($culture['nom']) ?> »</dt>
         <dd>Référentiel des cultures de l'équipe (pôle DATA). Source indiquée : <?= esc($source) ?>.</dd>
     </dl>
