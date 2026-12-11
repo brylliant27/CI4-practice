@@ -112,9 +112,16 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #b8c3ba; 
 .graphique .courbe.ref, .graphique .moyenne.ref { stroke: var(--ref); }
 .graphique .courbe.fut, .graphique .moyenne.fut { stroke: var(--fut); }
 .graphique .courbe.brut { stroke: #8a958d; stroke-width: 1.5; stroke-dasharray: 5 4; }
-/* Zone de survol plus large que le point : un contour transparent compte pour la souris */
-.graphique .point { stroke: transparent; stroke-width: 10; cursor: help; }
-.graphique .point:hover { r: 5; }
+/* Zone de survol d'un point : transparente (« transparent » compte pour la souris, « none » non) ;
+   un anneau apparaît au survol pour montrer le point choisi */
+.graphique .zone { fill: transparent; cursor: help; }
+.graphique .point-groupe:hover .zone { stroke: var(--texte); stroke-width: 1.5; }
+
+/* Bulle d'un point (année et valeur) : cachée, affichée tout de suite au survol du point */
+.graphique .bulle { visibility: hidden; pointer-events: none; }
+.graphique .point-groupe:hover .bulle { visibility: visible; }
+.graphique .bulle rect { fill: var(--texte); }
+.graphique .bulle text { fill: #fff; font-weight: 600; }
 .graphique .point.ref { fill: var(--ref); }
 .graphique .point.fut { fill: var(--fut); }
 .graphique .moyenne { stroke-width: 2.5; stroke-dasharray: 1 4; stroke-linecap: round; }

@@ -191,7 +191,7 @@ final class GraphiqueAnnuel
 
     /**
      * Les courbes : MRI avant correction en pointillés (dessous), puis les valeurs affichées,
-     * et un point par année. Survoler un point affiche l'année et sa valeur (balise <title>).
+     * et un point par année. Survoler un point affiche une bulle avec l'année et sa valeur (voir point()).
      */
     private function courbes(): array
     {
@@ -213,15 +213,46 @@ final class GraphiqueAnnuel
             $elements[]  = '<polyline class="courbe ' . $morceau[0][2] . '" points="' . implode(' ', $coordonnees) . '"/>';
         }
 
-        foreach ($affichees as [$annee, $valeur, $type]) {
-            if ($valeur === null) {
-                continue;
-            }
-            $elements[] = '<circle class="point ' . $type . '" cx="' . self::n($this->x($annee + 0.5)) . '" cy="' . self::n($this->y((float) $valeur))
-                . '" r="3"><title>' . $annee . ' : ' . fr_nombre($valeur) . ' ' . esc($this->unite) . '</title></circle>';
+        $points = array_filter($affichees, static fn (array $point) => $point[1] !== null);
+
+        // Deux couches : les points visibles, puis les zones de survol avec leur bulle. En SVG, ce qui est
+        // écrit après passe devant : ainsi aucun point ne recouvre une bulle (les zones sont transparentes).
+        foreach ($points as [$annee, $valeur, $type]) {
+            $elements[] = '<circle class="point ' . $type . '" cx="' . self::n($this->x($annee + 0.5))
+                . '" cy="' . self::n($this->y((float) $valeur)) . '" r="3"/>';
+        }
+        foreach ($points as [$annee, $valeur]) {
+            $elements[] = $this->survol($annee, (float) $valeur);
         }
 
         return $elements;
+    }
+
+    /**
+     * Zone de survol d'un point (un cercle transparent plus grand que le point) et sa bulle (année et valeur).
+     * La bulle est cachée ; le CSS l'affiche dès que la souris entre dans la zone (.point-groupe:hover),
+     * sans le délai d'une infobulle <title> et sans JavaScript.
+     */
+    private function survol(int $annee, float $valeur): string
+    {
+        $x     = $this->x($annee + 0.5);
+        $y     = $this->y($valeur);
+        $texte = $annee . ' : ' . fr_nombre($valeur) . ' ' . $this->unite;
+
+        // Taille de la bulle estimée d'après le nombre de caractères (environ 7 unités par caractère)
+        $largeur = mb_strlen($texte) * 7 + 12;
+        $hauteur = 20;
+
+        // Au-dessus du point, ou en dessous s'il n'y a pas la place ; sans dépasser à gauche ni à droite
+        $gauche = min(max($x - $largeur / 2, self::MARGE_GAUCHE), self::LARGEUR - self::MARGE_DROITE - $largeur);
+        $haut   = $y - 10 - $hauteur >= 0 ? $y - 10 - $hauteur : $y + 10;
+
+        return '<g class="point-groupe">'
+            . '<circle class="zone" cx="' . self::n($x) . '" cy="' . self::n($y) . '" r="7"/>'
+            . '<g class="bulle">'
+            . '<rect x="' . self::n($gauche) . '" y="' . self::n($haut) . '" width="' . self::n($largeur) . '" height="' . $hauteur . '" rx="4"/>'
+            . '<text x="' . self::n($gauche + $largeur / 2) . '" y="' . self::n($haut + 14) . '" text-anchor="middle">' . esc($texte) . '</text>'
+            . '</g></g>';
     }
 
     /**
