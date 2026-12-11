@@ -171,7 +171,21 @@ La clé `resultats` remplace l'ancienne clé `annuel`. Elle contient un bloc `co
 
 **Repli** : si ERA5 ou la correction échoue (API, module, modèle absent de `dim_modele`, écriture), l'erreur est écrite dans les logs et le diagnostic continue avec MRI brut : `corrige` vaut `false`, toutes les périodes ont `source` = `MRI_AGCM3_2_S`, pas de `brut`, et `evolution` = projection MRI − moyenne MRI de la référence. Rien n'est enregistré sous « MRI corrigé » et les valeurs corrigées d'un diagnostic précédent de la même sélection sont effacées.
 
-Les valeurs de `resultats` sont celles qui viennent d'être enregistrées dans `fact_indicateur_annuel` et `fact_indicateur` : le JSON ne contient jamais une valeur absente de la base. `annee` et `id_temps` sont des entiers ; les valeurs sont arrondies à 1 décimale. La page de résultat n'utilise pas encore cette clé : `assembler()` et la vue sont inchangés.
+Les valeurs de `resultats` sont celles qui viennent d'être enregistrées dans `fact_indicateur_annuel` et `fact_indicateur` : le JSON ne contient jamais une valeur absente de la base. `annee` et `id_temps` sont des entiers ; les valeurs sont arrondies à 1 décimale.
+
+### Utilisation par la page de résultat (pôle DEV)
+
+La page `/diagnostic?commune=…&culture=…&indicateur=…` affiche **un seul indicateur**, celui choisi à l'accueil. Le paramètre `indicateur` est obligatoire et doit être un code décrit dans `app/Libraries/Indicateurs.php` (sinon erreur 400) ; s'il est absent de `resultats` (non renvoyé par le module), erreur 404. Le calcul ne change pas : les 7 indicateurs sont toujours calculés et enregistrés, et des onglets mènent aux autres.
+
+| Élément de la page | Lu dans `resultats.indicateurs.<code>` |
+|---|---|
+| Graphique année par année | `periodes[].annees` (couleur selon `type`), `periodes[].brut.annees` (projection avant correction), `periodes[].moyenne` (trait de la décennie) |
+| Phrase d'évolution | moyenne de **toutes** les valeurs `annees` des périodes `reference`, comparée à la `moyenne` de la dernière projection |
+| Tableau par décennie | `source`, `moyenne`, `evolution`, `brut.moyenne` |
+| Tableau année par année | `annees` et `brut.annees` de chaque période |
+| Encadré « Comment lire ces valeurs ? » | `corrige` et `delta` (`mri`, `era5`, `valeur`) |
+
+La présentation (seuils de la culture, règle de calcul, note) vient toujours de la clé `indicateurs` (`ServiceDiagnostic::assembler()`). Si `corrige` vaut `false`, la page affiche les valeurs MRI brutes avec un avertissement.
 
 ### Stockage
 
