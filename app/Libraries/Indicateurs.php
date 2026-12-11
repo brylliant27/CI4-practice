@@ -130,6 +130,25 @@ final class Indicateurs
     }
 
     /**
+     * Moyenne de toutes les valeurs annuelles des périodes d'un type ('reference' ou 'projection'),
+     * périodes confondues (par exemple 2000-2019), ou null s'il n'y en a aucune.
+     * C'est la même moyenne de référence que celle de la correction (docs/contrat-interface.md, section 3).
+     *
+     * @param list<array<string, mixed>> $periodes périodes d'un indicateur de la clé « resultats »
+     */
+    public static function moyenneDesAnnees(array $periodes, string $type): ?float
+    {
+        $valeurs = [];
+        foreach ($periodes as $p) {
+            if ($p['type'] === $type) {
+                $valeurs = [...$valeurs, ...array_filter(array_values($p['annees']), static fn ($v) => $v !== null)];
+            }
+        }
+
+        return $valeurs === [] ? null : array_sum($valeurs) / count($valeurs);
+    }
+
+    /**
      * Phrase d'évolution entre la référence et l'horizon.
      * On annonce l'ÉVOLUTION, seule information fiable (les nombres bruts d'un modèle sont biaisés).
      */

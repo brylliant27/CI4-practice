@@ -1,13 +1,29 @@
 <?php
+
+use App\Libraries\GraphiqueAnnuel;
+use App\Libraries\Indicateurs;
+
 /**
- * @var array<string, mixed> $commune
- * @var array<string, mixed> $culture
- * @var array<string, mixed> $modele
- * @var list<array<string, mixed>> $horizons
- * @var array<string, array<string, mixed>> $indicateurs
+ * @var array<string, mixed>                $commune
+ * @var array<string, mixed>                $culture
+ * @var array<string, mixed>                $modele
+ * @var array<string, array<string, mixed>> $indicateurs présentation (seuils, règle, note), par code
+ * @var array<string, mixed>                $resultats   valeurs année par année (ServiceDiagnostic::executer())
+ * @var string                              $code        indicateur choisi
  */
-$reference = $horizons[0];
-$futur     = $horizons[count($horizons) - 1];
+$ind       = $resultats['indicateurs'][$code]; // les valeurs
+$affichage = $indicateurs[$code];              // la présentation
+$corrige   = $ind['corrige'];
+
+// Années couvertes par les périodes de référence et de projection de cet indicateur
+$annees = static function (string $type) use ($ind): string {
+    $periodes = array_filter($ind['periodes'], static fn (array $p) => $p['type'] === $type);
+
+    return $periodes === [] ? '?' : min(array_column($periodes, 'annee_debut')) . '-' . max(array_column($periodes, 'annee_fin'));
+};
+
+// Onglets : les indicateurs calculés que le contrôleur accepte (ceux décrits dans Indicateurs.php)
+$onglets = array_intersect(Indicateurs::ordre(array_keys($resultats['indicateurs'])), array_keys(Indicateurs::DEFINITIONS));
 
 /** Source affichée telle qu'écrite par le pôle DATA ; « a_completer » devient « non sourcé ». */
 $source = trim(str_replace('a_completer', 'non sourcé', (string) ($culture['source'] ?? '')));
@@ -15,7 +31,7 @@ $source = $source === '' ? 'non sourcé' : $source;
 ?>
 <?= $this->extend('layout') ?>
 
-<?= $this->section('titre') ?><?= esc($commune['nom']) ?> · <?= esc($culture['nom']) ?><?= $this->endSection() ?>
+<?= $this->section('titre') ?><?= esc($ind['libelle']) ?> · <?= esc($commune['nom']) ?> · <?= esc($culture['nom']) ?><?= $this->endSection() ?>
 
 <?= $this->section('contenu') ?>
 
@@ -24,52 +40,76 @@ $source = $source === '' ? 'non sourcé' : $source;
 <section class="carte">
     <h1><?= esc($culture['nom']) ?> à <?= esc($commune['nom']) ?></h1>
     <p class="discret">
-        Comparaison <span class="pastille ref"></span><?= esc($reference['libelle']) ?> (<?= $reference['annee_debut'] ?>–<?= $reference['annee_fin'] ?>)
-        et <span class="pastille fut"></span><?= esc($futur['libelle']) ?> (<?= $futur['annee_debut'] ?>–<?= $futur['annee_fin'] ?>),
-        modèle climatique <?= esc($modele['libelle']) ?>.
+        <?php if ($corrige): ?>
+            Passé observé <?= $annees('reference') ?> (réanalyse ERA5) et projections <?= $annees('projection') ?>
+            du modèle <?= esc($modele['libelle']) ?>, corrigées par les observations.
+        <?php else: ?>
+            Passé <?= $annees('reference') ?> et projections <?= $annees('projection') ?> simulés par le modèle
+            <?= esc($modele['libelle']) ?>.
+        <?php endif ?>
     </p>
+    <nav class="onglets" aria-label="Choisir un autre indicateur">
+        <?php foreach ($onglets as $autre): ?>
+            <a href="<?= site_url('diagnostic') . '?' . http_build_query(['commune' => $commune['id_commune'], 'culture' => $culture['id_culture'], 'indicateur' => $autre]) ?>"
+               <?= $autre === $code ? 'aria-current="page"' : '' ?>><?= esc($resultats['indicateurs'][$autre]['libelle']) ?></a>
+        <?php endforeach ?>
+    </nav>
 </section>
 
-<?php foreach ($indicateurs as $ind): ?>
 <section class="carte">
     <h2><?= esc($ind['libelle']) ?></h2>
-    <?php if (! $ind['calculable']): ?>
+    <?php if (! $ind['calculable'] || $ind['periodes'] === []): ?>
         <p class="message alerte">Une donnée nécessaire à cet indicateur n'est pas renseignée pour cette culture
-            dans le référentiel : il ne peut pas être calculé.</p>
+            dans le référentiel : il ne peut pas être calculé.
+            <?= $affichage['message'] !== null ? esc($affichage['message']) : '' ?></p>
     <?php else: ?>
-        <?php if ($ind['seuils'] !== []): ?>
+        <?php
+        $projections = array_values(array_filter($ind['periodes'], static fn (array $p) => $p['type'] === 'projection'));
+        $horizon     = $projections === [] ? null : $projections[count($projections) - 1];
+        ?>
+        <p class="verdict"><?= esc(Indicateurs::evolution($code, Indicateurs::moyenneDesAnnees($ind['periodes'], 'reference'), $horizon['moyenne'] ?? null, $ind['unite'])) ?></p>
+
+        <?php if ($affichage['seuils'] !== []): ?>
             <p>
-                <?php foreach ($ind['seuils'] as $libelle => $valeur): ?>
+                <?php foreach ($affichage['seuils'] as $libelle => $valeur): ?>
                     <span class="etiquette"><?= esc($libelle) ?> : <?= fr_nombre($valeur) ?> °C</span>
                 <?php endforeach ?>
             </p>
         <?php endif ?>
-        <?php if ($ind['regle'] !== null): ?>
-            <p class="discret">Pour chaque année, <?= esc($ind['regle']) ?>. On obtient un nombre par année,
-                dont on fait la moyenne sur chaque période : c'est la valeur « par an » ci-dessous.</p>
+        <?php if ($affichage['regle'] !== null): ?>
+            <p class="discret">Pour chaque année, <?= esc($affichage['regle']) ?>. Le graphique montre la valeur
+                de chaque année ; les pointillés épais, la moyenne de chaque décennie.</p>
         <?php endif ?>
 
-        <?php $maxi = max(1, ...array_map(static fn ($p) => (float) $p['valeur'], $ind['periodes'])); ?>
-        <div class="barres">
-            <?php foreach ($ind['periodes'] as $p): ?>
-                <?php $classe = $p['type_periode'] === 'reference' ? 'ref' : 'fut'; ?>
-                <div class="barre-ligne">
-                    <span class="barre-libelle"><?= esc($p['libelle']) ?> (<?= $p['annee_debut'] ?>–<?= $p['annee_fin'] ?>)</span>
-                    <div class="barre-fond">
-                        <div class="barre <?= $classe ?>" style="width: <?= round((float) $p['valeur'] / $maxi * 100, 1) ?>%"></div>
-                    </div>
-                    <strong class="barre-valeur"><?= fr_nombre($p['valeur']) ?> <?= esc($ind['unite']) ?></strong>
-                </div>
-            <?php endforeach ?>
-        </div>
+        <?= GraphiqueAnnuel::dessiner(
+            $ind['periodes'],
+            $ind['unite'],
+            $ind['libelle'] . ', année par année',
+            'Valeur de l\'indicateur chaque année, en ' . $ind['unite'] . ' : en bleu le passé ' . $annees('reference')
+                . ($corrige ? ' (observations ERA5)' : ' (modèle)') . ', en orange les projections ' . $annees('projection')
+                . ($corrige ? ' (modèle corrigé), en gris pointillé le modèle avant correction.' : ' (modèle).')
+        ) ?>
+        <ul class="legende">
+            <?php if ($corrige): ?>
+                <li><span class="trait ref"></span>Observé (ERA5)</li>
+                <li><span class="trait fut"></span>Projection <?= esc($modele['libelle']) ?> corrigée</li>
+                <li><span class="trait brut"></span>Projection avant correction</li>
+            <?php else: ?>
+                <li><span class="trait ref"></span>Passé simulé par le modèle</li>
+                <li><span class="trait fut"></span>Projection du modèle</li>
+            <?php endif ?>
+            <li><span class="trait moyenne"></span>Moyenne de la décennie</li>
+        </ul>
+        <?php if (! $corrige): ?>
+            <p class="message alerte">La correction par les observations n'a pas pu être faite : ce sont les valeurs
+                brutes du modèle. Fiez-vous à l'évolution plutôt qu'aux nombres.</p>
+        <?php endif ?>
 
-        <p class="verdict"><?= esc($ind['evolution']) ?></p>
-        <?php if ($ind['note'] !== null): ?>
-            <p class="discret"><?= esc($ind['note']) ?></p>
+        <?php if ($affichage['note'] !== null): ?>
+            <p class="discret"><?= esc($affichage['note']) ?></p>
         <?php endif ?>
     <?php endif ?>
 </section>
-<?php endforeach ?>
 
 <section class="carte avertissement">
     <h2>⚠️ Fiez-vous à l'évolution, pas aux nombres</h2>
