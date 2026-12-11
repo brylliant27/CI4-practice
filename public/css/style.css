@@ -90,6 +90,40 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #b8c3ba; 
 .barre { height: 100%; border-radius: 4px; min-width: 2px; }
 .barre-valeur { text-align: right; font-variant-numeric: tabular-nums; }
 
+/* Onglets des indicateurs (des liens : la page change d'adresse) */
+.onglets { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; }
+.onglets a {
+    padding: .3rem .8rem; border: 1px solid var(--bord); border-radius: 999px;
+    background: #fff; color: var(--texte); text-decoration: none; font-size: .92rem;
+}
+.onglets a:hover, .onglets a:focus { border-color: var(--vert); background: var(--succes-fond); }
+.onglets a[aria-current="page"] { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; }
+
+/* Graphique année par année (SVG dessiné par App\Libraries\GraphiqueAnnuel) */
+.graphique { display: block; width: 100%; height: auto; margin: 1rem 0 .4rem; font-size: 12px; }
+.graphique text { fill: var(--discret); }
+.graphique .unite { font-weight: 600; }
+.graphique .trou { font-style: italic; }
+.graphique .grille { stroke: #e3e8e2; }
+.graphique .axe { stroke: var(--discret); }
+.graphique .bande.ref { fill: var(--ref); opacity: .06; }
+.graphique .bande.fut { fill: var(--fut); opacity: .06; }
+.graphique .courbe { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.graphique .courbe.ref, .graphique .moyenne.ref { stroke: var(--ref); }
+.graphique .courbe.fut, .graphique .moyenne.fut { stroke: var(--fut); }
+.graphique .courbe.brut { stroke: #8a958d; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.graphique .point.ref { fill: var(--ref); }
+.graphique .point.fut { fill: var(--fut); }
+.graphique .moyenne { stroke-width: 2.5; stroke-dasharray: 1 4; stroke-linecap: round; }
+
+/* Légende sous le graphique */
+.legende { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: 0 0 1rem; padding: 0; list-style: none; font-size: .92rem; color: var(--discret); }
+.trait { display: inline-block; width: 1.6rem; margin-right: .35rem; vertical-align: middle; border-top: 2px solid; }
+.trait.ref { border-color: var(--ref); }
+.trait.fut { border-color: var(--fut); }
+.trait.brut { border-top: 2px dashed #8a958d; }
+.trait.moyenne { border-top: 3px dotted var(--discret); }
+
 /* Tableaux */
 .tableau-defilant { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
