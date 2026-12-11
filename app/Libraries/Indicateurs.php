@@ -14,7 +14,9 @@ namespace App\Libraries;
  * Un indicateur ajouté par DATA sans entrée ici s'affiche quand même, avec son libellé et
  * son unité venus du Python (voir definition()).
  *
- * Champs : seuils     = colonnes de dim_culture affichées en étiquette [colonne => libellé]
+ * Champs : libelle    = nom affiché dans le menu de l'accueil (le même que le « libelle » du Python)
+ *          theme      = groupe du menu, clé de THEMES
+ *          seuils     = colonnes de dim_culture affichées en étiquette [colonne => libellé]
  *          regle      = ce qu'on compte ou additionne chaque jour (suite de « Pour chaque année, »)
  *          agregation = 'compter' (phrase « X jours de plus par an ») ou 'additionner' (phrase en %)
  *          note       = précision affichée sous le résultat (facultatif)
@@ -23,6 +25,8 @@ final class Indicateurs
 {
     public const DEFINITIONS = [
         'jours_gel' => [
+            'libelle'    => 'Jours de gel',
+            'theme'      => 'froid',
             'nom_court'  => 'jour de gel',
             'pluriel'    => 'jours de gel',
             'seuils'     => ['seuil_gel_c' => 'Seuil de gel de la culture'],
@@ -30,6 +34,8 @@ final class Indicateurs
             'agregation' => 'compter',
         ],
         'jours_stress' => [
+            'libelle'    => 'Jours de stress thermique',
+            'theme'      => 'chaleur',
             'nom_court'  => 'jour de stress thermique',
             'pluriel'    => 'jours de stress thermique',
             'seuils'     => ['seuil_stress_thermique_c' => 'Seuil de stress thermique de la culture'],
@@ -37,6 +43,8 @@ final class Indicateurs
             'agregation' => 'compter',
         ],
         'echaudage' => [
+            'libelle'    => "Jours d'échaudage (avril-juin)",
+            'theme'      => 'chaleur',
             'nom_court'  => 'jour d\'échaudage',
             'pluriel'    => 'jours d\'échaudage',
             'seuils'     => ['seuil_stress_thermique_c' => 'Seuil de stress thermique de la culture'],
@@ -45,6 +53,8 @@ final class Indicateurs
             'note'       => 'Pertinent surtout pour les céréales (blé, orge).',
         ],
         'avortement_floral' => [
+            'libelle'    => "Jours à risque d'avortement floral (1er juil.-15 août)",
+            'theme'      => 'chaleur',
             'nom_court'  => 'jour à risque d\'avortement floral',
             'pluriel'    => 'jours à risque d\'avortement floral',
             'seuils'     => ['seuil_stress_thermique_c' => 'Seuil de stress thermique de la culture'],
@@ -53,6 +63,8 @@ final class Indicateurs
             'note'       => 'Pertinent surtout pour le maïs et le tournesol.',
         ],
         'jours_temp_opti' => [
+            'libelle'    => 'Jours à température optimale',
+            'theme'      => 'croissance',
             'nom_court'  => 'jour à température optimale',
             'pluriel'    => 'jours à température optimale',
             'seuils'     => ['t_opt_min_c' => 'Température optimale minimale', 't_opt_max_c' => 'Température optimale maximale'],
@@ -60,14 +72,18 @@ final class Indicateurs
             'agregation' => 'compter',
         ],
         'gdd' => [
+            'libelle'    => 'Cumul de chaleur (GDD, 1er avril-31 oct.)',
+            'theme'      => 'croissance',
             'nom_court'  => 'degré-jour',
             'pluriel'    => 'degrés-jours',
             'seuils'     => ['t_base_c' => 'Température de base de la culture'],
-            'regle'      => 'on additionne chaque jour max(0, (température max + température min) / 2 − température de base)',
+            'regle'      => 'on additionne, du 1er avril au 31 octobre, max(0, (température max + température min) / 2 − température de base)',
             'agregation' => 'additionner',
-            'note'       => 'Calculé sur l\'année civile, pas sur le cycle de la culture : il sert à comparer les périodes, pas à prédire la date de maturité.',
+            'note'       => 'Calculé sur une saison fixe (1er avril-31 octobre), pas sur le cycle réel de la culture : il sert à comparer les périodes, pas à prédire la date de maturité. Pour les cultures semées en automne (blé, orge, colza), la saison ne couvre qu\'une partie du cycle.',
         ],
         'jours_pluie' => [
+            'libelle'    => 'Jours de pluie (≥ 1 mm)',
+            'theme'      => 'eau',
             'nom_court'  => 'jour de pluie',
             'pluriel'    => 'jours de pluie',
             'seuils'     => [],
@@ -75,6 +91,35 @@ final class Indicateurs
             'agregation' => 'compter',
         ],
     ];
+
+    /** Groupes du menu des indicateurs, dans l'ordre d'affichage [clé => titre]. */
+    public const THEMES = [
+        'froid'      => 'Froid',
+        'chaleur'    => 'Chaleur',
+        'croissance' => 'Croissance',
+        'eau'        => 'Eau',
+    ];
+
+    /**
+     * Indicateurs proposés dans le menu de l'accueil, rangés par thème : [titre du thème => [code => libellé]].
+     * Seuls les indicateurs décrits ici sont proposés : un indicateur ajouté par DATA apparaît dans
+     * le menu quand on lui ajoute une entrée dans DEFINITIONS.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function pourFormulaire(): array
+    {
+        $groupes = [];
+        foreach (self::THEMES as $theme => $titre) {
+            foreach (self::DEFINITIONS as $code => $definition) {
+                if ($definition['theme'] === $theme) {
+                    $groupes[$titre][$code] = $definition['libelle'];
+                }
+            }
+        }
+
+        return $groupes;
+    }
 
     /** Ordre d'affichage : ceux décrits ici d'abord, puis ceux que DATA aurait ajoutés. */
     public static function ordre(array $codes): array
@@ -127,6 +172,8 @@ final class Indicateurs
     public static function definition(string $code): array
     {
         return (self::DEFINITIONS[$code] ?? [
+            'libelle'    => $code,
+            'theme'      => null,
             'nom_court'  => $code,
             'pluriel'    => $code,
             'seuils'     => [],
