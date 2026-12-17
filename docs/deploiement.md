@@ -58,7 +58,14 @@ Valeurs à renseigner :
 - `<compte>` ;
 - le mot de passe de la base (*Bases de données → MySQL → Utilisateurs*) ;
 - la clé Open-Meteo ;
-- dans `calcul.python`, le chemin donné à l'étape 3.
+- dans `calcul.python`, le chemin donné à l'étape 3 ;
+- les trois réglages de production :
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| `CI_ENVIRONMENT` | `production` | Pas de barre de débogage ni de page d'erreur détaillée (chemins, code source) |
+| `app.forceGlobalSecureRequests` | `true` | Toute adresse en `http://` est redirigée vers `https://` |
+| `cookie.secure` | `true` | Le cookie de session n'est envoyé qu'en HTTPS |
 
 ⚠️ L'hôte s'écrit `mysql-<compte>.alwaysdata.net`, **sans point final**.
 
