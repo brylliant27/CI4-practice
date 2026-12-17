@@ -8,9 +8,12 @@
     <link rel="stylesheet" href="<?= base_url('css/style.css') ?>">
 </head>
 <body>
+    <?php // Lien d'évitement : au clavier, il permet de sauter l'en-tête. Il n'apparaît qu'au focus. ?>
+    <a class="evitement" href="#contenu">Aller au contenu</a>
+
     <header class="entete">
         <div class="conteneur entete-interieur">
-            <a class="marque" href="<?= site_url('/') ?>">🌱 Climat &amp; Cultures</a>
+            <a class="marque" href="<?= site_url('/') ?>"><span aria-hidden="true">🌱</span> Climat &amp; Cultures</a>
             <nav aria-label="Navigation principale">
                 <a href="<?= site_url('/') ?>">Diagnostic</a>
                 <a href="<?= site_url('a-propos') ?>">À propos</a>
@@ -19,7 +22,7 @@
         </div>
     </header>
 
-    <main class="conteneur">
+    <main class="conteneur" id="contenu" tabindex="-1">
         <?= $this->renderSection('contenu') ?>
     </main>
 

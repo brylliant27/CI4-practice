@@ -32,6 +32,12 @@ h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
 
 .conteneur { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
 
+/* Lien d'évitement : hors de l'écran, il revient en haut à gauche quand il reçoit le focus */
+.evitement { position: absolute; left: -100vw; top: 0; z-index: 10; padding: .6rem 1rem; background: var(--carte); color: var(--vert-fonce); font-weight: 600; }
+.evitement:focus { left: 0; }
+/* <main> reçoit le focus du lien d'évitement (tabindex="-1") : pas de contour autour de toute la page */
+main:focus { outline: none; }
+
 /* En-tête et pied */
 .entete { background: var(--vert-fonce); color: #fff; }
 .entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .8rem; padding-bottom: .8rem; }
