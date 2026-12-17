@@ -39,10 +39,12 @@ class Diagnostic extends BaseController
         } catch (InvalidArgumentException $e) {
             return $this->pageErreur(404, $e->getMessage());
         } catch (RuntimeException $e) {
+            // Le détail (chemins du serveur, sortie de Python, réponse de l'API) aide l'équipe
+            // mais ne doit pas être montré aux visiteurs : il ne va que dans writable/logs/.
             log_message('error', 'Diagnostic impossible : ' . $e->getMessage());
 
-            return $this->pageErreur(502, 'Le diagnostic n\'a pas pu être calculé. ' . $e->getMessage()
-                . ' Réessayez dans quelques instants.');
+            return $this->pageErreur(502, 'Le diagnostic n\'a pas pu être calculé : les données climatiques'
+                . ' ou le module de calcul sont momentanément indisponibles. Réessayez dans quelques instants.');
         }
 
         // L'indicateur est dans la liste du pôle DEV, mais le module DATA doit aussi l'avoir calculé

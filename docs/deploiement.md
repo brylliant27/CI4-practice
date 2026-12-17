@@ -133,6 +133,8 @@ Commencer par lire les journaux :
 - **erreurs de l'application :** `~/www/sae301/writable/logs/log-AAAA-MM-JJ.log` ;
 - **erreurs du serveur web :** `~/admin/logs/`.
 
+Quand le diagnostic échoue, la page affiche seulement « Le diagnostic n'a pas pu être calculé… », sans détail technique. Les messages « Module de calcul : … » et « L'API Open-Meteo … » du tableau se lisent dans `writable/logs/`, sur la ligne « Diagnostic impossible ».
+
 | Symptôme | Cause la plus probable |
 |---|---|
 | Page par défaut d'Alwaysdata | Le site ne pointe pas sur `/www/sae301/public/`, ou il n'a pas été redémarré |
