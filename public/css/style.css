@@ -63,7 +63,8 @@ main { padding-top: 1.5rem; }
 /* Formulaires et boutons */
 .formulaire { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin: 1rem 0 .5rem; }
 .formulaire label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; font-size: .95rem; }
-select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #b8c3ba; border-radius: 6px; min-width: 14rem; background: #fff; }
+/* Bord des champs : #8a958d donne 3,1:1 sur blanc (minimum WCAG 3:1 pour le contour d'un champ) */
+select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; border-radius: 6px; min-width: 14rem; background: #fff; }
 .bouton {
     display: inline-block; font: inherit; font-weight: 600; cursor: pointer;
     padding: .55rem 1.1rem; border-radius: 6px; border: 2px solid var(--vert);
@@ -75,6 +76,8 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #b8c3ba; 
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
 .actions form { margin: 0; }
 :focus-visible { outline: 3px solid var(--fut); outline-offset: 2px; }
+/* Sur le vert foncé de l'en-tête, l'orange ne donne que 2,1:1 : contour blanc (9,5:1) */
+.entete :focus-visible { outline-color: #fff; }
 
 /* Messages */
 .message { padding: .7rem 1rem; border-radius: 6px; border-left: 4px solid; }
