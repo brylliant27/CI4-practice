@@ -54,9 +54,11 @@ class ReferentielSeeder extends Seeder
             ['id_temps' => 3, 'libelle' => 'Projection 2030-2039', 'annee_debut' => 2030, 'annee_fin' => 2039, 'type_periode' => 'projection'],
             ['id_temps' => 4, 'libelle' => 'Projection 2040-2049', 'annee_debut' => 2040, 'annee_fin' => 2049, 'type_periode' => 'projection'],
         ];
-        // Trois sources de valeurs : MRI (modèle climatique brut), ERA5 (observations des périodes de
-        // référence) et « MRI corrigé » (projections de MRI recalées sur ERA5 par la méthode des
-        // anomalies, voir calcul/correction.py). Aucun indice de confiance n'est affiché.
+        // Cinq sources de valeurs : deux modèles climatiques bruts (MRI et EC-Earth), ERA5 (observations
+        // des périodes de référence) et, pour chaque modèle, sa version « corrigée » (projections recalées
+        // sur ERA5 par la méthode des anomalies, voir calcul/correction.py). L'ensemble des deux modèles
+        // corrigés (moyenne, min, max) n'a pas de ligne : il est recalculé à chaque diagnostic.
+        // Aucun indice de confiance n'est affiché.
         // Ces codes sont ceux utilisés par ServiceDiagnostic : ne pas les modifier ici seulement.
         $modeles = [
             ['id_modele' => 1, 'code' => 'MRI_AGCM3_2_S', 'libelle' => 'MRI-AGCM3-2-S',
@@ -65,6 +67,10 @@ class ReferentielSeeder extends Seeder
              'institut' => 'ECMWF / Copernicus (C3S), Union européenne','resolution_km' => 11],
             ['id_modele' => 3, 'code' => 'MRI_anomalie_corrige', 'libelle' => 'MRI corrigé',
                 'institut' => 'Pôle DATA : MRI-AGCM3-2-S recalé sur ERA5', 'resolution_km' => null],
+            ['id_modele' => 4, 'code' => 'EC_Earth3P_HR', 'libelle' => 'EC-Earth3P-HR',
+                'institut' => 'Consortium EC-Earth (Europe)', 'resolution_km' => 29],
+            ['id_modele' => 5, 'code' => 'EC_Earth_anomalie_corrige', 'libelle' => 'EC-Earth corrigé',
+                'institut' => 'Pôle DATA : EC-Earth3P-HR recalé sur ERA5', 'resolution_km' => null],
         ];
 
         $this->db->table('dim_commune')->upsertBatch($communes);
