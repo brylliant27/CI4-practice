@@ -6,7 +6,8 @@ use RuntimeException;
 
 /**
  * Appelle le module de calcul du pôle DATA (calcul/calculer.py) et son module de correction
- * des projections par la méthode des anomalies (calcul/correction.py, voir corriger()).
+ * des projections par la méthode des anomalies (calcul/correction.py) : corriger() pour MRI seul,
+ * corrigerModeles() pour plusieurs modèles et leur ensemble.
  *
  *   PHP ──(JSON sur l'entrée standard : culture + séries du contrat v1.0)──► Python
  *   PHP ◄──(une ligne JSON sur la sortie standard : indicateurs calculés)──── Python
@@ -83,6 +84,42 @@ class ModuleCalcul
 
         if (($reponse['statut'] ?? null) !== 'ok' || ! is_array($reponse['indicateurs'] ?? null)) {
             throw new RuntimeException('Correction des projections : ' . ($reponse['message'] ?? 'réponse inattendue.'));
+        }
+
+        return $reponse['indicateurs'];
+    }
+
+    /**
+     * Corrige les projections de PLUSIEURS modèles par la méthode des anomalies (calcul/correction.py,
+     * forme {"modeles": ...}) : chaque modèle est corrigé séparément avec la même référence ERA5, puis
+     * les modèles corrigés sont combinés (moyenne, min, max). L'ensemble n'est pas enregistré en base.
+     *
+     * @param array<string, array<string, array<string, mixed>>> $modeles  [code du modèle => indicateurs renvoyés par calculer() pour ce modèle (toutes les périodes)]
+     * @param array<string, array<string, mixed>>                $era5     indicateurs renvoyés par calculer() pour ERA5 (périodes de référence)
+     * @param list<array<string, mixed>>                         $periodes lignes de dim_temps : seuls id_temps et type_periode servent
+     *
+     * @return array<string, array<string, mixed>> par code d'indicateur : calculable, message, nb_modeles,
+     *     modeles_absents, modeles[code du modèle] = {calculable, message, delta {era5, modele, valeur}, periodes},
+     *     ensemble = {periodes[id_temps] = {moyenne, min, max, evolution, nb_modeles, annees}} (null si non calculable)
+     *
+     * @throws RuntimeException module introuvable, trop long, entrée refusée (aucun modèle, aucune période de référence ou de projection) ou réponse inexploitable
+     */
+    public function corrigerModeles(array $modeles, array $era5, array $periodes): array
+    {
+        // json_encode écrit un tableau PHP vide sous la forme [] (une liste) : le Python attend un objet {}.
+        $objet  = static fn (array $tableau): array|object => $tableau === [] ? new \stdClass() : $tableau;
+        $entree = json_encode([
+            'modeles'  => $objet(array_map($objet, $modeles)),
+            'era5'     => $objet($era5),
+            'periodes' => array_map(static fn (array $p) => [
+                'id_temps'     => (int) $p['id_temps'],
+                'type_periode' => (string) $p['type_periode'],
+            ], $periodes),
+        ], JSON_THROW_ON_ERROR);
+        $reponse = $this->executer($entree, $this->scriptCorrection);
+
+        if (($reponse['statut'] ?? null) !== 'ok' || ! is_array($reponse['indicateurs'] ?? null)) {
+            throw new RuntimeException('Correction des projections (plusieurs modèles) : ' . ($reponse['message'] ?? 'réponse inattendue.'));
         }
 
         return $reponse['indicateurs'];
