@@ -103,7 +103,7 @@ Puis **redémarrer le site**. Un changement de configuration ne prend pas effet 
 Faire le test depuis le téléphone d'un équipier, pas depuis le poste qui a déployé :
 
 1. Ouvrir `https://<compte>.alwaysdata.net` : la page d'accueil s'affiche, en HTTPS.
-2. Lancer le diagnostic Toulouse × Maïs grain : les 4 indicateurs s'affichent.
+2. Lancer le diagnostic Toulouse × Maïs grain × Jours de gel : la page affiche l'indicateur choisi, son graphique année par année et ses tableaux. Les onglets mènent aux autres indicateurs, et chacun s'affiche.
 3. *Télécharger mes données* : un CSV avec les lignes du diagnostic.
 4. *Effacer mes données*, puis télécharger à nouveau : le CSV est vide.
 
@@ -115,8 +115,13 @@ cd ~/www/sae301
 git pull
 composer install --no-dev --optimize-autoloader
 php spark migrate              # seulement si une migration a été ajoutée
+php spark db:seed ReferentielSeeder   # seulement si les référentiels ont changé
 php spark deploiement:verifier
 ```
+
+Pour savoir s'il faut lancer `migrate` ou le seeder, regarder ce que le `git pull` a apporté : un nouveau fichier dans `app/Database/Migrations/`, ou une modification de `app/Database/Seeds/` (fichier PHP ou CSV).
+
+⚠️ Le seeder réécrit les communes, cultures, périodes et modèles à partir de ses fichiers (il met à jour les lignes existantes, sans rien supprimer). Un seuil modifié directement dans phpMyAdmin serait écrasé : vérifier avec le pôle DATA avant de le lancer.
 
 Puis redémarrer le site dans l'administration et refaire le test de l'étape 8.
 
