@@ -2,6 +2,7 @@
 
 namespace App\Libraries;
 
+use CodeIgniter\HTTP\Exceptions\HTTPException;
 use RuntimeException;
 
 /**
@@ -12,6 +13,7 @@ use RuntimeException;
  *  - met chaque réponse en cache 30 jours (les projections ne changent pas, et le
  *    quota gratuit est partagé par toute l'IUT) ;
  *  - réessaie deux fois si l'API répond 429 (trop de requêtes) ;
+ *  - attend au plus 10 s la connexion et 30 s la réponse, puis abandonne avec un message clair ;
  *  - utilise la clé de la promo si OPENMETEO_API_KEY est définie dans .env
  *    (jamais dans le code), et revient à l'API gratuite si la clé est refusée.
  *
@@ -137,12 +139,20 @@ class ClimateApi
                         $url   = $cleApi ? str_replace('https://', 'https://customer-', $urlBase) : $urlBase;
             $query = $cleApi ? $params + ['apikey' => $cleApi] : $params;
 
-            $response = single_service('curlrequest', [
-                'timeout'         => 30,
-                'connect_timeout' => 10,
-                'http_errors'     => false,
-                'verify'          => env('CURL_CA_BUNDLE', true),
-            ])->get($url, ['query' => $query]);
+            try {
+                $response = single_service('curlrequest', [
+                    'timeout'         => 30,
+                    'connect_timeout' => 10,
+                    'http_errors'     => false,
+                    'verify'          => env('CURL_CA_BUNDLE', true),
+                ])->get($url, ['query' => $query]);
+            } catch (HTTPException $e) {
+                // Pas de réponse du tout (délai dépassé, serveur injoignable) : pas de nouvel essai,
+                // l'attente serait trop longue. Le message de cURL ne va que dans les logs.
+                log_message('error', 'Open-Meteo injoignable : ' . $e->getMessage());
+
+                throw new RuntimeException('L\'API Open-Meteo ne répond pas (délai dépassé ou connexion impossible).', 0, $e);
+            }
 
             $code  = $response->getStatusCode();
             $corps = (string) $response->getBody();
