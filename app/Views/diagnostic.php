@@ -123,7 +123,8 @@ $source = $source === '' ? 'non sourcé' : $source;
         <?php endif ?>
 
         <h3>Moyenne par décennie</h3>
-        <div class="tableau-defilant">
+        <?php // tabindex="0" : sur petit écran, le tableau défile aussi au clavier (flèches gauche et droite) ?>
+        <div class="tableau-defilant" tabindex="0" role="region" aria-label="Moyenne par décennie">
             <table>
                 <thead>
                     <tr>
@@ -152,7 +153,7 @@ $source = $source === '' ? 'non sourcé' : $source;
 
         <details>
             <summary>Valeurs année par année</summary>
-            <div class="tableau-defilant">
+            <div class="tableau-defilant" tabindex="0" role="region" aria-label="Valeurs année par année">
                 <table>
                     <thead>
                         <tr>

@@ -69,7 +69,7 @@ $colonnes = array_keys(SeriesClimat::COLONNES);
         </div>
 
         <h3>Aperçu (10 premières lignes)</h3>
-        <div class="tableau-defilant">
+        <div class="tableau-defilant" tabindex="0" role="region" aria-label="Aperçu des séries">
             <table>
                 <thead>
                     <tr><?php foreach ($colonnes as $col): ?><th scope="col"><?= esc($col) ?><br><span class="discret"><?= esc(SeriesClimat::UNITES[$col]) ?></span></th><?php endforeach ?></tr>
