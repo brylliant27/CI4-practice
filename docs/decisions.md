@@ -143,3 +143,24 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 - **Correction ERA5 impossible** : le diagnostic continue avec MRI brut (D8) et la page le signale.
 
 **Limites** : il n'y a pas de limite au nombre de diagnostics par visiteur. Un visiteur qui demanderait beaucoup de communes différentes pourrait épuiser le quota partagé. La politique de sécurité du contenu (CSP) de CodeIgniter n'est pas activée.
+
+## D11 — Accessibilité : vérification du sprint 2 et limites du graphique
+
+- [ ] validée par l'équipe
+
+**Vérification (17/12)** : relecture des vues et de `public/css/style.css`, et calcul des contrastes avec la formule WCAG 2.1. Les 15 paires de couleurs de texte dépassent le minimum de 4,5:1 (le texte gris le plus pâle est à 5,2:1).
+
+**Déjà en place** : `lang="fr"`, titre de page qui nomme l'indicateur, la commune et la culture, titres h1-h2-h3 sans saut. Menus avec `aria-label` et onglet actif marqué `aria-current="page"`. Chaque liste du formulaire a son libellé. Le graphique SVG porte `role="img"` avec un titre et une description. Les couleurs ne portent pas seules l'information : la projection brute est en pointillés, et le bleu et l'orange restent distinguables pour les daltonismes courants. Les tableaux utilisent `scope`.
+
+**Corrigé** :
+- lien « Aller au contenu », visible au focus, pour sauter l'en-tête au clavier (RGAA 12.7) ;
+- contour de focus blanc dans l'en-tête : l'orange n'y donnait que 2,1:1 (minimum 3:1) ;
+- bord des listes déroulantes à 3,1:1 au lieu de 1,8:1 ;
+- tableaux à défilement horizontal utilisables au clavier (`tabindex="0"`, `role="region"`, `aria-label`) ;
+- emoji du logo masqué aux lecteurs d'écran (`aria-hidden`).
+
+**Limites acceptées** :
+- **Bulle de valeur** : elle ne s'ouvre qu'au survol de la souris. Rendre chaque point accessible au clavier ajouterait une quarantaine d'arrêts de tabulation. Les mêmes valeurs sont dans le tableau « Valeurs année par année », et la description du graphique y renvoie.
+- **Texte du graphique sur mobile** : le SVG est réduit à la largeur de l'écran, donc ses graduations deviennent très petites sur un téléphone (environ 6 px sur 360 px de large). Les agrandir les ferait se chevaucher. Les tableaux restent lisibles à toutes les tailles.
+
+**Pas encore fait** : un test avec un vrai lecteur d'écran (NVDA) et un audit RGAA complet.
