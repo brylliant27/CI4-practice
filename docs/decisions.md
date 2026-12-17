@@ -119,3 +119,27 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 **Ce que l'on reprend de `dataviz`** : les mêmes données (`periodes[].annees` et `brut.annees` de la clé « resultats », voir [`contrat-interface.md`](contrat-interface.md)) et la même lecture : passé, projection corrigée et projection brute en pointillés.
 
 **Limite** : le graphique est moins interactif que Chart.js (pas de zoom, pas de légende cliquable pour masquer une courbe).
+
+## D10 — Sécurité et robustesse : pas de comptes, des entrées contrôlées, des pannes prévues
+
+- [ ] validée par l'équipe
+
+**Décision : pas d'authentification.** L'application n'a ni comptes ni mots de passe. Chaque visiteur reçoit un identifiant anonyme, tiré au hasard (128 bits) et gardé dans sa session côté serveur. Il n'est pas égal à l'identifiant du cookie. La session expire à la fermeture du navigateur. Le visiteur peut télécharger ses données ou les effacer (« Mes données »).
+
+**Pourquoi** : l'application ne garde que les diagnostics de la session en cours et aucune donnée personnelle. Des comptes obligeraient à stocker des adresses et des mots de passe, donc à les protéger, pour un service qui n'en a pas besoin. Un seul formulaire modifie des données (« Effacer mes données ») : il est protégé par un jeton CSRF.
+
+**Sécurité, ce qui est en place** :
+- **Entrées** : tout ce qui vient de l'URL est validé. La commune et la culture doivent être des entiers positifs, et l'indicateur doit figurer dans la liste de `Indicateurs.php` (sinon erreur 400). Sur `/series`, les dates doivent être valides, comprises entre 1950 et 2050, et couvrir 10 ans au plus. Le Query Builder échappe les requêtes SQL, et les vues passent les valeurs affichées par `esc()`.
+- **Formulaires** : le filtre CSRF s'applique à toute requête POST (`app/Config/Filters.php`, `$methods`).
+- **Secrets** : `.env` n'est pas dans Git, il est en `chmod 600` sur le serveur et la clé Open-Meteo n'est jamais dans le code. La racine du site est `public/`, donc `.env` et le code ne sont pas téléchargeables.
+- **Production** : `CI_ENVIRONMENT = production` (pas de page d'erreur détaillée), HTTPS forcé, cookie de session `secure` et `httponly`, en-têtes de sécurité (filtre `secureheaders`). Voir [`deploiement.md`](deploiement.md), étape 4.
+- **Messages d'erreur** : quand le diagnostic échoue, le visiteur voit un message général. Le détail (chemins du serveur, sortie de Python, réponse de l'API) ne va que dans `writable/logs/`.
+
+**Robustesse, ce qui est en place** :
+- **Cache** : chaque réponse d'Open-Meteo est gardée 30 jours, et 365 jours pour les observations ERA5. Le quota gratuit est partagé par toute l'IUT, et un diagnostic déjà fait ne coûte plus d'appel.
+- **Quota dépassé (429)** : deux nouveaux essais, après 2 s puis 5 s. Si la clé de la promo est refusée, l'application repasse à l'API gratuite.
+- **API injoignable** : au plus 10 s pour se connecter et 30 s pour la réponse, puis un message clair, sans nouvel essai.
+- **Module de calcul** : arrêté au bout de 30 s, avec un message dans les logs.
+- **Correction ERA5 impossible** : le diagnostic continue avec MRI brut (D8) et la page le signale.
+
+**Limites** : il n'y a pas de limite au nombre de diagnostics par visiteur. Un visiteur qui demanderait beaucoup de communes différentes pourrait épuiser le quota partagé. La politique de sécurité du contenu (CSP) de CodeIgniter n'est pas activée.
