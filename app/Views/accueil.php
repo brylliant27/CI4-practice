@@ -1,3 +1,19 @@
+<?php
+/**
+ * @var list<array<string, mixed>>           $communes
+ * @var list<array<string, mixed>>           $cultures
+ * @var array<string, array<string, string>> $indicateurs [thème => [code => libellé]]
+ * @var list<array<string, mixed>>           $horizons    lignes de dim_temps
+ * @var int|null                             $efface
+ */
+
+// Années couvertes par les périodes de référence et de projection, lues dans dim_temps
+$annees = static function (string $type) use ($horizons): string {
+    $periodes = array_filter($horizons, static fn (array $h) => $h['type_periode'] === $type);
+
+    return $periodes === [] ? '?' : min(array_column($periodes, 'annee_debut')) . '-' . max(array_column($periodes, 'annee_fin'));
+};
+?>
 <?= $this->extend('layout') ?>
 
 <?= $this->section('titre') ?>Diagnostic<?= $this->endSection() ?>
@@ -13,10 +29,9 @@
 <section class="carte">
     <h1>Cette culture restera-t-elle adaptée au climat de ma commune ?</h1>
     <p class="intro">
-        Choisissez une commune et une culture. L'application compare le climat simulé de
-        <strong>2011-2020</strong> à celui de <strong>2041-2050</strong> et calcule des indicateurs
-        agro-climatiques à partir des seuils de la culture : jours de gel, jours de stress thermique,
-        cumul de chaleur et précipitations.
+        Choisissez une commune, une culture et un indicateur. L'application compare le climat observé de
+        <strong><?= $annees('reference') ?></strong> aux projections de <strong><?= $annees('projection') ?></strong>
+        et calcule l'indicateur année par année, à partir des seuils de la culture.
     </p>
 
     <form class="formulaire" method="get" action="<?= site_url('diagnostic') ?>">
@@ -35,6 +50,19 @@
                 <option value="">— choisir —</option>
                 <?php foreach ($cultures as $c): ?>
                     <option value="<?= $c['id_culture'] ?>"><?= esc($c['nom']) ?></option>
+                <?php endforeach ?>
+            </select>
+        </label>
+        <label>
+            Indicateur
+            <select name="indicateur" required>
+                <option value="">— choisir —</option>
+                <?php foreach ($indicateurs as $theme => $liste): ?>
+                    <optgroup label="<?= esc($theme) ?>">
+                        <?php foreach ($liste as $code => $libelle): ?>
+                            <option value="<?= esc($code) ?>"><?= esc($libelle) ?></option>
+                        <?php endforeach ?>
+                    </optgroup>
                 <?php endforeach ?>
             </select>
         </label>

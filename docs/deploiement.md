@@ -58,7 +58,14 @@ Valeurs à renseigner :
 - `<compte>` ;
 - le mot de passe de la base (*Bases de données → MySQL → Utilisateurs*) ;
 - la clé Open-Meteo ;
-- dans `calcul.python`, le chemin donné à l'étape 3.
+- dans `calcul.python`, le chemin donné à l'étape 3 ;
+- les trois réglages de production :
+
+| Réglage | Valeur | Pourquoi |
+|---|---|---|
+| `CI_ENVIRONMENT` | `production` | Pas de barre de débogage ni de page d'erreur détaillée (chemins, code source) |
+| `app.forceGlobalSecureRequests` | `true` | Toute adresse en `http://` est redirigée vers `https://` |
+| `cookie.secure` | `true` | Le cookie de session n'est envoyé qu'en HTTPS |
 
 ⚠️ L'hôte s'écrit `mysql-<compte>.alwaysdata.net`, **sans point final**.
 
@@ -76,6 +83,7 @@ Le `.env` ne passe jamais par Git ni par la messagerie de l'équipe.
 - **Tables déjà créées par le script SQL du pôle DATA :** ne pas lancer `migrate`, qui échouerait sur « table already exists ». Les deux schémas sont compatibles : mêmes tables, même clé de `fact_indicateur`. Vérifier seulement avec DATA :
   - que les référentiels sont remplis ;
   - quelles périodes contient `dim_temps` (l'application attend une période de référence et une période d'horizon).
+- **Table des valeurs année par année (`fact_indicateur_annuel`) :** elle doit exister, sinon le diagnostic échoue. Elle est créée par la migration `CreateFactIndicateurAnnuel`, qui ne crée la table que si elle n'existe pas. Si la table `migrations` référence déjà `CreateSchemaEtoile`, `php spark migrate` ne lance que cette migration. Sinon, créer la table à la main avec la structure de la migration. `php spark deploiement:verifier` contrôle sa présence.
 
 ### 6. Vérifier le serveur
 
@@ -102,7 +110,7 @@ Puis **redémarrer le site**. Un changement de configuration ne prend pas effet 
 Faire le test depuis le téléphone d'un équipier, pas depuis le poste qui a déployé :
 
 1. Ouvrir `https://<compte>.alwaysdata.net` : la page d'accueil s'affiche, en HTTPS.
-2. Lancer le diagnostic Toulouse × Maïs grain : les 4 indicateurs s'affichent.
+2. Lancer le diagnostic Toulouse × Maïs grain × Jours de gel : la page affiche l'indicateur choisi, son graphique année par année et ses tableaux. Les onglets mènent aux autres indicateurs, et chacun s'affiche.
 3. *Télécharger mes données* : un CSV avec les lignes du diagnostic.
 4. *Effacer mes données*, puis télécharger à nouveau : le CSV est vide.
 
@@ -114,8 +122,13 @@ cd ~/www/sae301
 git pull
 composer install --no-dev --optimize-autoloader
 php spark migrate              # seulement si une migration a été ajoutée
+php spark db:seed ReferentielSeeder   # seulement si les référentiels ont changé
 php spark deploiement:verifier
 ```
+
+Pour savoir s'il faut lancer `migrate` ou le seeder, regarder ce que le `git pull` a apporté : un nouveau fichier dans `app/Database/Migrations/`, ou une modification de `app/Database/Seeds/` (fichier PHP ou CSV).
+
+⚠️ Le seeder réécrit les communes, cultures, périodes et modèles à partir de ses fichiers (il met à jour les lignes existantes, sans rien supprimer). Un seuil modifié directement dans phpMyAdmin serait écrasé : vérifier avec le pôle DATA avant de le lancer.
 
 Puis redémarrer le site dans l'administration et refaire le test de l'étape 8.
 
@@ -126,6 +139,8 @@ Une seule personne redéploie à la fois, et seulement depuis `main`.
 Commencer par lire les journaux :
 - **erreurs de l'application :** `~/www/sae301/writable/logs/log-AAAA-MM-JJ.log` ;
 - **erreurs du serveur web :** `~/admin/logs/`.
+
+Quand le diagnostic échoue, la page affiche seulement « Le diagnostic n'a pas pu être calculé… », sans détail technique. Les messages « Module de calcul : … » et « L'API Open-Meteo … » du tableau se lisent dans `writable/logs/`, sur la ligne « Diagnostic impossible ».
 
 | Symptôme | Cause la plus probable |
 |---|---|

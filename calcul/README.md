@@ -14,6 +14,8 @@ Le module ne se connecte ni à la base ni à l'API. Il reçoit des séries et re
 |---|---|---|
 | `indicateurs.py` | Une fonction par indicateur et la liste `INDICATEURS` | DATA (c'est le seul fichier à modifier pour ajouter un indicateur) |
 | `calculer.py` | Lit le JSON envoyé par le PHP, applique `calculer_indicateur` (jours rangés par année, une valeur par année, moyenne par période) à chaque indicateur, répond en JSON | DATA et DEV ensemble (l'entrée et la sortie sont le contrat entre les deux pôles) |
+| `correction.py` | Corrige les projections de MRI par la méthode des anomalies (ERA5 − MRI sur la référence, valeurs annuelles bornées à 0). Python pur, même échange JSON sur stdin/stdout. Appelé par `ModuleCalcul::corriger()` | DATA et DEV ensemble |
+| `test_correction.py` | Tests unitaires de `correction.py` : `python calcul/test_correction.py` | DATA et DEV ensemble |
 
 Ces deux fichiers viennent du dossier de travail du pôle DATA. `indicateurs.py` est repris tel quel. Dans `calculer.py`, la fonction de calcul `calculer_indicateur` est reprise sans changement. Seuls l'entrée et la sortie ont été remplacées : le module reçoit les séries du PHP au lieu d'appeler la base et l'API lui-même.
 
@@ -34,11 +36,13 @@ Les séries suivent le contrat d'interface v1.0 (`docs/contrat-interface.md`). U
 
 ```json
 {"statut": "ok", "indicateurs": {"jours_gel": {"libelle": "Jours de gel", "unite": "jours/an",
-  "calculable": true, "message": null, "periodes": {"1": {"moyenne": 15.2}}}}}
+  "calculable": true, "message": null,
+  "periodes": {"1": {"moyenne": 15.0, "annees": {"2011": 14, "2012": 16, "2013": 15}}}}}}
 ```
 
 - Si une culture n'a pas le seuil dont un indicateur a besoin, cet indicateur répond `"calculable": false` avec un `message`. Les autres indicateurs sont calculés normalement.
 - La moyenne d'une période porte sur les années présentes dans la série. Une journée où la variable manque n'est pas comptée. Une année sans gel vaut `0` et entre dans la moyenne.
+- `annees` donne la valeur de chaque année de la période (clé = l'année en texte, valeur arrondie à 1 décimale). `moyenne` est calculée sur les valeurs non arrondies et ne change pas. Détail, source des valeurs et stockage : `docs/contrat-interface.md`, section 3.
 - Si l'entrée est inutilisable, le module répond `{"statut": "erreur", "message": "..."}` et se termine avec le code 1.
 
 **Règle à respecter : aucun `print()` dans `indicateurs.py`.** Tout ce qui est écrit sur la sortie standard part vers le PHP et casserait le JSON. Pour déboguer, écrire sur la sortie d'erreur : `print(..., file=sys.stderr)`. Le PHP enregistre ces messages dans `writable/logs`.

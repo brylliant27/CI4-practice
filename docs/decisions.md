@@ -87,3 +87,80 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 **État actuel** : `app/Database/Seeds/data/referentiel-cultures.csv` est le référentiel du kit du prof, dont beaucoup de valeurs sont marquées `a_completer`. L'application affiche alors « non sourcé ».
 
 **À faire (pôle DATA)** : remplacer ce fichier par le référentiel sourcé de l'équipe, en gardant les mêmes colonnes, puis lancer `php spark db:seed ReferentielSeeder`. Aucun code à modifier. La règle de l'amorçage s'applique : en cas d'écart faible entre sources, retenir la valeur la plus prudente et noter la fourchette ; sans aucune source, garder la valeur et écrire « non sourcé ».
+
+## D8 — Projections corrigées par la méthode des anomalies (ERA5)
+
+- [ ] validée par l'équipe
+
+**Décision** : les projections de MRI sont corrigées avec les observations ERA5 des périodes de référence (2000-2019, lues dans `dim_temps` par `type_periode`). `delta = moyenne ERA5 − moyenne MRI` sur la référence ; chaque année de projection devient `max(0, valeur MRI + delta)` ; la valeur d'une période est la moyenne de ses années corrigées. L'écart est additif pour les 7 indicateurs. Le calcul est fait par `calcul/correction.py`, testé par `calcul/test_correction.py`.
+
+**Pourquoi** : MRI et ERA5 ne donnent pas les mêmes niveaux sur le passé (par exemple plus de jours de gel dans ERA5). Comparer une projection MRI à une référence ERA5 mélangerait un écart de modèle et un vrai changement climatique. On garde donc le signal d'évolution de MRI et on le pose sur le niveau observé.
+
+**Bornage** : une valeur annuelle ne peut pas être négative (jours de gel, mm…), donc chaque année est bornée à 0 avant la moyenne. Conséquence : la moyenne d'une période peut différer de « moyenne MRI + delta » quand des années sont bornées. Nous avons choisi la cohérence « moyenne de la période = moyenne de ses années ».
+
+**Limites** : les entrées du calcul sont déjà arrondies à 1 décimale (erreur d'au plus 0,1 par valeur). Un delta additif est discutable pour des indicateurs très asymétriques (jours de gel proches de 0) : le bornage en limite les effets. Les valeurs sont enregistrées sous un modèle distinct, `MRI_anomalie_corrige` (« MRI corrigé »), à côté de MRI brut et d'ERA5, qui restent stockés. Un indicateur non calculable n'a pas de valeur corrigée.
+
+**Repli** : si ERA5 ou la correction échoue, le diagnostic continue avec MRI brut (`corrige: false`), l'erreur est écrite dans les logs et les anciennes valeurs corrigées de la sélection sont effacées. Format du résultat : voir [`contrat-interface.md`](contrat-interface.md), section 3.
+
+## D9 — Graphique année par année : SVG dessiné en PHP plutôt que Chart.js
+
+- [ ] validée par l'équipe
+
+**Contexte** : deux versions du graphique ont été faites en parallèle. La branche `dataviz` (Valentin) dessine une courbe Chart.js par indicateur sur l'ancienne page, qui affichait tous les indicateurs. La branche `J4_visualisations` (pôle DEV) dessine un graphique SVG en PHP sur la nouvelle page, qui n'affiche qu'un indicateur à la fois avec des onglets. Les deux modifient `app/Views/diagnostic.php` et entrent en conflit.
+
+**Décision** : on garde le **SVG dessiné en PHP** (`app/Libraries/GraphiqueAnnuel.php`). La branche `dataviz` n'est pas fusionnée.
+
+**Pourquoi** :
+- le graphique s'affiche sans JavaScript et sans bibliothèque à embarquer (pas de `chart.umd.min.js` à tenir à jour) ;
+- il est fait pour la page actuelle, qui n'affiche qu'un indicateur à la fois ; la version Chart.js a été écrite pour l'ancienne page et serait à adapter ;
+- accessibilité : le SVG porte `role="img"`, un titre et une description lus par les lecteurs d'écran, et les mêmes valeurs restent lisibles dans les tableaux de la page ;
+- la bulle de valeur au survol d'un point est faite en CSS, sans délai et sans script.
+
+**Ce que l'on reprend de `dataviz`** : les mêmes données (`periodes[].annees` et `brut.annees` de la clé « resultats », voir [`contrat-interface.md`](contrat-interface.md)) et la même lecture : passé, projection corrigée et projection brute en pointillés.
+
+**Limite** : le graphique est moins interactif que Chart.js (pas de zoom, pas de légende cliquable pour masquer une courbe).
+
+## D10 — Sécurité et robustesse : pas de comptes, des entrées contrôlées, des pannes prévues
+
+- [ ] validée par l'équipe
+
+**Décision : pas d'authentification.** L'application n'a ni comptes ni mots de passe. Chaque visiteur reçoit un identifiant anonyme, tiré au hasard (128 bits) et gardé dans sa session côté serveur. Il n'est pas égal à l'identifiant du cookie. La session expire à la fermeture du navigateur. Le visiteur peut télécharger ses données ou les effacer (« Mes données »).
+
+**Pourquoi** : l'application ne garde que les diagnostics de la session en cours et aucune donnée personnelle. Des comptes obligeraient à stocker des adresses et des mots de passe, donc à les protéger, pour un service qui n'en a pas besoin. Un seul formulaire modifie des données (« Effacer mes données ») : il est protégé par un jeton CSRF.
+
+**Sécurité, ce qui est en place** :
+- **Entrées** : tout ce qui vient de l'URL est validé. La commune et la culture doivent être des entiers positifs, et l'indicateur doit figurer dans la liste de `Indicateurs.php` (sinon erreur 400). Sur `/series`, les dates doivent être valides, comprises entre 1950 et 2050, et couvrir 10 ans au plus. Le Query Builder échappe les requêtes SQL, et les vues passent les valeurs affichées par `esc()`.
+- **Formulaires** : le filtre CSRF s'applique à toute requête POST (`app/Config/Filters.php`, `$methods`).
+- **Secrets** : `.env` n'est pas dans Git, il est en `chmod 600` sur le serveur et la clé Open-Meteo n'est jamais dans le code. La racine du site est `public/`, donc `.env` et le code ne sont pas téléchargeables.
+- **Production** : `CI_ENVIRONMENT = production` (pas de page d'erreur détaillée), HTTPS forcé, cookie de session `secure` et `httponly`, en-têtes de sécurité (filtre `secureheaders`). Voir [`deploiement.md`](deploiement.md), étape 4.
+- **Messages d'erreur** : quand le diagnostic échoue, le visiteur voit un message général. Le détail (chemins du serveur, sortie de Python, réponse de l'API) ne va que dans `writable/logs/`.
+
+**Robustesse, ce qui est en place** :
+- **Cache** : chaque réponse d'Open-Meteo est gardée 30 jours, et 365 jours pour les observations ERA5. Le quota gratuit est partagé par toute l'IUT, et un diagnostic déjà fait ne coûte plus d'appel.
+- **Quota dépassé (429)** : deux nouveaux essais, après 2 s puis 5 s. Si la clé de la promo est refusée, l'application repasse à l'API gratuite.
+- **API injoignable** : au plus 10 s pour se connecter et 30 s pour la réponse, puis un message clair, sans nouvel essai.
+- **Module de calcul** : arrêté au bout de 30 s, avec un message dans les logs.
+- **Correction ERA5 impossible** : le diagnostic continue avec MRI brut (D8) et la page le signale.
+
+**Limites** : il n'y a pas de limite au nombre de diagnostics par visiteur. Un visiteur qui demanderait beaucoup de communes différentes pourrait épuiser le quota partagé. La politique de sécurité du contenu (CSP) de CodeIgniter n'est pas activée.
+
+## D11 — Accessibilité : vérification du sprint 2 et limites du graphique
+
+- [ ] validée par l'équipe
+
+**Vérification (17/12)** : relecture des vues et de `public/css/style.css`, et calcul des contrastes avec la formule WCAG 2.1. Les 15 paires de couleurs de texte dépassent le minimum de 4,5:1 (le texte gris le plus pâle est à 5,2:1).
+
+**Déjà en place** : `lang="fr"`, titre de page qui nomme l'indicateur, la commune et la culture, titres h1-h2-h3 sans saut. Menus avec `aria-label` et onglet actif marqué `aria-current="page"`. Chaque liste du formulaire a son libellé. Le graphique SVG porte `role="img"` avec un titre et une description. Les couleurs ne portent pas seules l'information : la projection brute est en pointillés, et le bleu et l'orange restent distinguables pour les daltonismes courants. Les tableaux utilisent `scope`.
+
+**Corrigé** :
+- lien « Aller au contenu », visible au focus, pour sauter l'en-tête au clavier (RGAA 12.7) ;
+- contour de focus blanc dans l'en-tête : l'orange n'y donnait que 2,1:1 (minimum 3:1) ;
+- bord des listes déroulantes à 3,1:1 au lieu de 1,8:1 ;
+- tableaux à défilement horizontal utilisables au clavier (`tabindex="0"`, `role="region"`, `aria-label`) ;
+- emoji du logo masqué aux lecteurs d'écran (`aria-hidden`).
+
+**Limites acceptées** :
+- **Bulle de valeur** : elle ne s'ouvre qu'au survol de la souris. Rendre chaque point accessible au clavier ajouterait une quarantaine d'arrêts de tabulation. Les mêmes valeurs sont dans le tableau « Valeurs année par année », et la description du graphique y renvoie.
+- **Texte du graphique sur mobile** : le SVG est réduit à la largeur de l'écran, donc ses graduations deviennent très petites sur un téléphone (environ 6 px sur 360 px de large). Les agrandir les ferait se chevaucher. Les tableaux restent lisibles à toutes les tailles.
+
+**Pas encore fait** : un test avec un vrai lecteur d'écran (NVDA) et un audit RGAA complet.
