@@ -101,3 +101,21 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 **Limites** : les entrées du calcul sont déjà arrondies à 1 décimale (erreur d'au plus 0,1 par valeur). Un delta additif est discutable pour des indicateurs très asymétriques (jours de gel proches de 0) : le bornage en limite les effets. Les valeurs sont enregistrées sous un modèle distinct, `MRI_anomalie_corrige` (« MRI corrigé »), à côté de MRI brut et d'ERA5, qui restent stockés. Un indicateur non calculable n'a pas de valeur corrigée.
 
 **Repli** : si ERA5 ou la correction échoue, le diagnostic continue avec MRI brut (`corrige: false`), l'erreur est écrite dans les logs et les anciennes valeurs corrigées de la sélection sont effacées. Format du résultat : voir [`contrat-interface.md`](contrat-interface.md), section 3.
+
+## D9 — Graphique année par année : SVG dessiné en PHP plutôt que Chart.js
+
+- [ ] validée par l'équipe
+
+**Contexte** : deux versions du graphique ont été faites en parallèle. La branche `dataviz` (Valentin) dessine une courbe Chart.js par indicateur sur l'ancienne page, qui affichait tous les indicateurs. La branche `J4_visualisations` (pôle DEV) dessine un graphique SVG en PHP sur la nouvelle page, qui n'affiche qu'un indicateur à la fois avec des onglets. Les deux modifient `app/Views/diagnostic.php` et entrent en conflit.
+
+**Décision** : on garde le **SVG dessiné en PHP** (`app/Libraries/GraphiqueAnnuel.php`). La branche `dataviz` n'est pas fusionnée.
+
+**Pourquoi** :
+- le graphique s'affiche sans JavaScript et sans bibliothèque à embarquer (pas de `chart.umd.min.js` à tenir à jour) ;
+- il est fait pour la page actuelle, qui n'affiche qu'un indicateur à la fois ; la version Chart.js a été écrite pour l'ancienne page et serait à adapter ;
+- accessibilité : le SVG porte `role="img"`, un titre et une description lus par les lecteurs d'écran, et les mêmes valeurs restent lisibles dans les tableaux de la page ;
+- la bulle de valeur au survol d'un point est faite en CSS, sans délai et sans script.
+
+**Ce que l'on reprend de `dataviz`** : les mêmes données (`periodes[].annees` et `brut.annees` de la clé « resultats », voir [`contrat-interface.md`](contrat-interface.md)) et la même lecture : passé, projection corrigée et projection brute en pointillés.
+
+**Limite** : le graphique est moins interactif que Chart.js (pas de zoom, pas de légende cliquable pour masquer une courbe).
