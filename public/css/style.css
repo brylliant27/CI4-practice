@@ -102,12 +102,13 @@ main { padding-top: 1.5rem; }
 .entete :focus-visible { outline-color: #fff; }
 
 /* Messages */
-.message { padding: .7rem 1rem; border-radius: 6px; border-left: 4px solid; }
+.message { padding: .75rem 1rem; border-radius: 10px; border-left: 4px solid; }
 .message.alerte { background: var(--alerte-fond); border-color: var(--alerte-bord); }
 .message.succes { background: var(--succes-fond); border-color: var(--vert); }
 .etiquette { display: inline-block; background: #eef3ee; border: 1px solid var(--bord); border-radius: 999px; padding: .15rem .7rem; font-size: .92rem; }
-.verdict { font-size: 1.15rem; font-weight: 700; padding: .8rem 1rem; background: var(--succes-fond); border-radius: 6px; }
-.avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); }
+/* Verdict, messages et encadré « Comment lire » : même barre de couleur à gauche, coins arrondis */
+.verdict { font-size: 1.2rem; font-weight: 700; line-height: 1.4; padding: .9rem 1.1rem; background: var(--succes-fond); border-left: 4px solid var(--vert); border-radius: 10px; }
+.avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); border-left: 4px solid var(--alerte-bord); }
 
 /* Légende des périodes */
 .pastille { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .3rem 0 .15rem; vertical-align: -1px; }
@@ -187,10 +188,16 @@ main { padding-top: 1.5rem; }
 .graphique-filtrable:has(.filtre-autre:checked) .graphique .courbe.autre-modele { display: inline; }
 
 /* Tableaux */
-.tableau-defilant { overflow-x: auto; }
+/* Cadre arrondi autour des tableaux : overflow-x coupe aussi les coins du tableau */
+.tableau-defilant { overflow-x: auto; border: 1px solid var(--bord); border-radius: 10px; }
+.tableau-defilant tbody tr:last-child > * { border-bottom: 0; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--bord); vertical-align: top; }
-thead th { background: #eef3ee; }
+/* En-tête discret : petites capitales grises (#5b6b61 sur #eef3ee : 5:1, au-dessus du minimum de 4,5:1) */
+thead th { background: #eef3ee; color: var(--discret); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+/* Une ligne sur deux légèrement teintée, et la ligne survolée surlignée */
+tbody tr:nth-child(even) { background: var(--fond); }
+tbody tr:hover { background: var(--succes-fond); }
 td.nombre { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 details { margin-top: 1rem; }
