@@ -137,31 +137,41 @@ class ModuleCalcul
             throw new RuntimeException("Module de calcul introuvable : {$script}");
         }
 
-        // Tableau de commande : pas de shell, donc pas d'injection possible par les arguments.
-        $processus = proc_open(
-            [$this->python, $script],
-            [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $tubes
-        );
-        if (! is_resource($processus)) {
-            throw new RuntimeException("Impossible de lancer « {$this->python} ».");
+        // Sorties de Python dans des fichiers temporaires, et non dans des tubes : sous Windows, un tube
+        // lu avec stream_select() ne rend que ses 8 192 premiers octets, et une réponse plus longue
+        // bloquait PHP et Python (sans que le délai ne joue). Un fichier n'est jamais « plein ».
+        $fichierSortie  = tempnam(sys_get_temp_dir(), 'calcul_');
+        $fichierErreurs = tempnam(sys_get_temp_dir(), 'calcul_');
+        if ($fichierSortie === false || $fichierErreurs === false) {
+            throw new RuntimeException('Module de calcul : impossible de créer les fichiers temporaires.');
         }
 
-        // Le module lit TOUTE l'entrée avant d'écrire quoi que ce soit : on peut écrire d'un bloc.
-        fwrite($tubes[0], $entree);
-        fclose($tubes[0]);
+        try {
+            // Tableau de commande : pas de shell, donc pas d'injection possible par les arguments.
+            $processus = proc_open(
+                [$this->python, $script],
+                [0 => ['pipe', 'r'], 1 => ['file', $fichierSortie, 'w'], 2 => ['file', $fichierErreurs, 'w']],
+                $tubes
+            );
+            if (! is_resource($processus)) {
+                throw new RuntimeException("Impossible de lancer « {$this->python} ».");
+            }
 
-        [$sortie, $erreurs, $delaiDepasse] = $this->lireAvecDelai($tubes[1], $tubes[2]);
-        fclose($tubes[1]);
-        fclose($tubes[2]);
+            // Le module lit TOUTE l'entrée avant d'écrire quoi que ce soit : on peut écrire d'un bloc.
+            fwrite($tubes[0], $entree);
+            fclose($tubes[0]);
 
-        if ($delaiDepasse) {
-            proc_terminate($processus);
-            proc_close($processus);
+            [$code, $delaiDepasse] = $this->attendreFin($processus);
+            if ($delaiDepasse) {
+                throw new RuntimeException('Module de calcul : délai de ' . self::DELAI_MAX_S . ' s dépassé.');
+            }
 
-            throw new RuntimeException('Module de calcul : délai de ' . self::DELAI_MAX_S . ' s dépassé.');
+            $sortie  = (string) file_get_contents($fichierSortie);
+            $erreurs = (string) file_get_contents($fichierErreurs);
+        } finally {
+            @unlink($fichierSortie);
+            @unlink($fichierErreurs);
         }
-        $code = proc_close($processus);
 
         $reponse = json_decode(trim($sortie), true);
         if (! is_array($reponse)) {
@@ -178,42 +188,30 @@ class ModuleCalcul
     }
 
     /**
-     * Lit stdout et stderr en même temps (sinon un tube plein bloquerait les deux processus).
+     * Attend la fin du processus Python, au plus DELAI_MAX_S secondes ; au-delà, il est arrêté.
+     * Ses sorties vont dans des fichiers : il n'y a rien à lire pendant l'attente.
      *
-     * @param resource $stdout
-     * @param resource $stderr
+     * @param resource $processus
      *
-     * @return array{0: string, 1: string, 2: bool} sortie, erreurs, délai dépassé
+     * @return array{0: int, 1: bool} code de sortie, délai dépassé
      */
-    private function lireAvecDelai($stdout, $stderr): array
+    private function attendreFin($processus): array
     {
-        $tampons = [(int) $stdout => '', (int) $stderr => ''];
-        $ouverts = [$stdout, $stderr];
-        $limite  = microtime(true) + self::DELAI_MAX_S;
+        $limite = microtime(true) + self::DELAI_MAX_S;
 
-        while ($ouverts !== []) {
-            $reste = $limite - microtime(true);
-            if ($reste <= 0) {
-                return [$tampons[(int) $stdout], $tampons[(int) $stderr], true];
-            }
-            $lecture = $ouverts;
-            $rien    = null;
-            if (stream_select($lecture, $rien, $rien, (int) $reste, 200_000) === false) {
-                break;
-            }
-            foreach ($lecture as $tube) {
-                $morceau = fread($tube, 65536);
-                if ($morceau === '' || $morceau === false) {
-                    if (feof($tube)) {
-                        $ouverts = array_values(array_filter($ouverts, static fn ($t) => $t !== $tube));
-                    }
+        // Le code de sortie n'est donné qu'une fois, par le premier proc_get_status() qui voit le
+        // processus terminé (proc_close() rend ensuite -1) : on le garde à ce moment-là.
+        while (($etat = proc_get_status($processus))['running']) {
+            if (microtime(true) >= $limite) {
+                proc_terminate($processus);
+                proc_close($processus);
 
-                    continue;
-                }
-                $tampons[(int) $tube] .= $morceau;
+                return [-1, true];
             }
+            usleep(20_000);
         }
+        proc_close($processus);
 
-        return [$tampons[(int) $stdout], $tampons[(int) $stderr], false];
+        return [(int) $etat['exitcode'], false];
     }
 }
