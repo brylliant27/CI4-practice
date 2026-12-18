@@ -8,8 +8,8 @@ Dans les commandes, `<compte>` est le nom du compte Alwaysdata de l'équipe.
 |---|---|
 | Adresse du site | `https://<compte>.alwaysdata.net` |
 | Connexion SSH | `ssh <compte>@ssh-<compte>.alwaysdata.net` |
-| Dossier du projet sur le serveur | `~/www/sae301` |
-| Racine publique du site | `~/www/sae301/public` (jamais la racine du projet : `.env` et le code seraient téléchargeables) |
+| Dossier du projet sur le serveur | `~/www/CI4-practice` |
+| Racine publique du site | `~/www/CI4-practice/public` (jamais la racine du projet : `.env` et le code seraient téléchargeables) |
 | Base de données | MySQL d'Alwaysdata, accessible **uniquement depuis le serveur** (offre gratuite) |
 
 ## Premier déploiement
@@ -27,8 +27,8 @@ Si la connexion est refusée, autoriser la connexion par mot de passe dans l'adm
 
 ```bash
 cd ~/www
-git clone https://github.com/brylliant27/CI4-practice.git sae301
-cd sae301
+git clone https://github.com/brylliant27/CI4-practice.git
+cd CI4-practice
 composer install --no-dev --optimize-autoloader
 du -sh ~          # vérifier qu'on reste sous 100 Mo
 ```
@@ -100,7 +100,7 @@ Dans l'administration : *Web → Sites*. **Modifier le site existant** de l'adre
 | Champ | Valeur |
 |---|---|
 | Type | PHP |
-| Répertoire racine | `/www/sae301/public/` |
+| Répertoire racine | `/www/CI4-practice/public/` |
 | Version de PHP | 8.2 ou plus (la même qu'en local) |
 
 Puis **redémarrer le site**. Un changement de configuration ne prend pas effet sans redémarrage.
@@ -118,7 +118,7 @@ Faire le test depuis le téléphone d'un équipier, pas depuis le poste qui a d�
 
 ```bash
 ssh <compte>@ssh-<compte>.alwaysdata.net
-cd ~/www/sae301
+cd ~/www/CI4-practice
 git pull
 composer install --no-dev --optimize-autoloader
 php spark migrate              # seulement si une migration a été ajoutée
@@ -130,6 +130,10 @@ Pour savoir s'il faut lancer `migrate` ou le seeder, regarder ce que le `git pul
 
 ⚠️ Le seeder réécrit les communes, cultures, périodes et modèles à partir de ses fichiers (il met à jour les lignes existantes, sans rien supprimer). Un seuil modifié directement dans phpMyAdmin serait écrasé : vérifier avec le pôle DATA avant de le lancer.
 
+Avant `migrate` et le seeder, regarder ce que la base contient déjà (`php spark db:table --show`, `php spark db:table dim_modele`) : le pôle DATA a pu créer la table ou ajouter les lignes lui-même. Dans ce cas, on ne lance pas le seeder. La migration `CreateFactIndicateurAnnuel` crée sa table avec « IF NOT EXISTS », donc elle est sans effet si la table existe. Ce n'est pas le cas de `CreateSchemaEtoile` (voir l'étape 5).
+
+**Redéploiement du 17/12** (passage à la version du sprint 2) : la table `fact_indicateur_annuel` et les modèles ERA5 et « MRI corrigé » existaient déjà, créés par le pôle DATA. On a lancé `migrate`, qui a seulement inscrit la migration comme faite, mais pas le seeder. On a aussi ajouté `cookie.secure = true` au `.env`, qui manquait.
+
 Puis redémarrer le site dans l'administration et refaire le test de l'étape 8.
 
 Une seule personne redéploie à la fois, et seulement depuis `main`.
@@ -137,14 +141,14 @@ Une seule personne redéploie à la fois, et seulement depuis `main`.
 ## Quand ça ne marche pas
 
 Commencer par lire les journaux :
-- **erreurs de l'application :** `~/www/sae301/writable/logs/log-AAAA-MM-JJ.log` ;
+- **erreurs de l'application :** `~/www/CI4-practice/writable/logs/log-AAAA-MM-JJ.log` ;
 - **erreurs du serveur web :** `~/admin/logs/`.
 
 Quand le diagnostic échoue, la page affiche seulement « Le diagnostic n'a pas pu être calculé… », sans détail technique. Les messages « Module de calcul : … » et « L'API Open-Meteo … » du tableau se lisent dans `writable/logs/`, sur la ligne « Diagnostic impossible ».
 
 | Symptôme | Cause la plus probable |
 |---|---|
-| Page par défaut d'Alwaysdata | Le site ne pointe pas sur `/www/sae301/public/`, ou il n'a pas été redémarré |
+| Page par défaut d'Alwaysdata | Le site ne pointe pas sur `/www/CI4-practice/public/`, ou il n'a pas été redémarré |
 | Erreur 500, « Whoops! » | Lire `writable/logs/` : `.env` absent, extension PHP manquante, droits sur `writable/` |
 | « Unable to connect to the database » | Valeurs `database.default.*` du `.env` (hôte sans point final), ou mot de passe de l'utilisateur MySQL |
 | « Module de calcul : impossible de lancer… » | `calcul.python` n'est pas un chemin absolu valide (refaire `command -v python`) |
