@@ -216,13 +216,15 @@ La page `/diagnostic?commune=…&culture=…&indicateur=…` affiche **un seul i
 |---|---|
 | Graphique année par année | `periodes[].annees` (couleur selon `type`), `periodes[].brut.annees` (projection avant correction), `periodes[].moyenne` (trait de la décennie) |
 | Phrase d'évolution | moyenne de **toutes** les valeurs `annees` des périodes `reference`, comparée à la `moyenne` de la dernière projection |
-| Tableau par décennie | `source`, `moyenne`, `evolution`, `brut.moyenne` |
+| Fourchette sous la phrase d'évolution | `ensemble` (`min`, `max`, `nb_modeles`) de la dernière projection ; `modeles_absents` pour signaler un second modèle indisponible |
+| Tableau par décennie | `source`, `moyenne`, `evolution`, `brut.moyenne`, et `ensemble` (`min`, `max`, `nb_modeles`) des projections |
 | Tableau année par année | `annees` et `brut.annees` de chaque période |
-| Encadré « Comment lire ces valeurs ? » | `corrige` et `delta` (`mri`, `era5`, `valeur`) |
+| Encadré « Comment lire ces valeurs ? » | `corrige`, `delta` (`mri`, `era5`, `valeur`) et `nb_modeles` |
+| Encadré « D'où viennent ces données ? » | `nb_modeles` (un ou deux modèles nommés) |
 
 La présentation (seuils de la culture, règle de calcul, note) vient toujours de la clé `indicateurs` (`ServiceDiagnostic::assembler()`). Si `corrige` vaut `false`, la page affiche les valeurs MRI brutes avec un avertissement.
 
-La page n'utilise pas encore `ensemble`, `modeles`, `nb_modeles` ni `modeles_absents` : l'affichage de la fourchette est à faire par le pôle DEV (D12).
+Depuis le 18/12 (D12), la page affiche la **fourchette** des deux modèles corrigés (`ensemble.min` à `ensemble.max`) sous la phrase d'évolution et dans le tableau par décennie, seulement si `nb_modeles` vaut au moins 2 (`Indicateurs::fourchette()`). La phrase d'évolution, le graphique et les autres valeurs restent ceux de MRI corrigé (champs principaux). La page n'utilise ni `ensemble.moyenne`, ni `ensemble.annees`, ni le détail `modeles`.
 
 ### Stockage
 
