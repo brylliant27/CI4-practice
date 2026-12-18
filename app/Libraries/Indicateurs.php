@@ -149,6 +149,30 @@ final class Indicateurs
     }
 
     /**
+     * Fourchette des modèles corrigés pour une projection : « entre 21,5 et 23,9 jours/an ».
+     * C'est l'écart entre les modèles (min et max de leurs moyennes de période), PAS un intervalle
+     * de confiance (D12). null s'il n'y a pas d'ensemble (projection non corrigée) ou un seul modèle :
+     * une fourchette à un modèle ne dirait rien.
+     *
+     * @param array<string, mixed>|null $ensemble clé « ensemble » d'une projection de « resultats »
+     */
+    public static function fourchette(?array $ensemble, string $unite): ?string
+    {
+        if ($ensemble === null || ($ensemble['nb_modeles'] ?? 0) < 2
+            || ($ensemble['min'] ?? null) === null || ($ensemble['max'] ?? null) === null) {
+            return null;
+        }
+
+        $min = fr_nombre($ensemble['min']);
+        $max = fr_nombre($ensemble['max']);
+
+        // Deux modèles qui donnent la même valeur (à l'arrondi près) : pas de « entre 3 et 3 »
+        return $min === $max
+            ? "{$min} {$unite} pour les {$ensemble['nb_modeles']} modèles"
+            : "entre {$min} et {$max} {$unite}";
+    }
+
+    /**
      * Phrase d'évolution entre la référence et l'horizon.
      * On annonce l'ÉVOLUTION, seule information fiable (les nombres bruts d'un modèle sont biaisés).
      */
