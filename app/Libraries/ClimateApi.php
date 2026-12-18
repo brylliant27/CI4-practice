@@ -9,7 +9,8 @@ use RuntimeException;
  * Client de l'API Open-Meteo Climate (pôle DEV).
  *
  * Toujours appelé CÔTÉ SERVEUR, jamais depuis le navigateur. Il :
- *  - demande les 5 variables journalières du contrat d'interface ;
+ *  - demande les 5 variables journalières du contrat d'interface, et refuse une réponse
+ *    où il en manque une (avant de la mettre en cache) ;
  *  - met chaque réponse en cache 30 jours (les projections ne changent pas, et le
  *    quota gratuit est partagé par toute l'IUT) ;
  *  - réessaie deux fois si l'API répond 429 (trop de requêtes) ;
@@ -23,6 +24,8 @@ class ClimateApi
 {
     public const URL           = 'https://climate-api.open-meteo.com/v1/climate';
     public const MODELE_DEFAUT = 'MRI_AGCM3_2_S';
+    /** Second modèle climatique, pour la fourchette d'incertitude (vérifié : il renvoie les 5 variables). */
+    public const MODELE_SECOND = 'EC_Earth3P_HR';
     public const URL_ARCHIVE         = 'https://archive-api.open-meteo.com/v1/archive';
     public const MODELE_OBSERVATIONS = 'era5_seamless';
 
@@ -42,7 +45,7 @@ class ClimateApi
     /**
      * @return array<string, mixed> la réponse JSON décodée (avec son bloc "daily")
      *
-     * @throws RuntimeException si l'API ne répond pas correctement
+     * @throws RuntimeException si l'API ne répond pas correctement ou si une variable manque
      */
     public function fetch(
         float $latitude,
@@ -69,6 +72,10 @@ class ClimateApi
         }
 
         $data = $this->appeler($params);
+
+        // Même contrôle que pour ERA5 : une variable absente deviendrait une colonne vide sans erreur
+        // (SeriesClimat::depuisApi), et le calcul porterait alors sur des journées « manquantes ».
+        self::verifierVariables($data, "Modèle {$model}");
         cache()->save($cleCache, $data, self::DUREE_CACHE);
 
         return $data;
@@ -110,15 +117,28 @@ class ClimateApi
 
         // depuisApi() transforme une variable absente en colonne vide, sans erreur :
         // on refuse ici, AVANT de mettre en cache, une réponse qui n'aurait pas le même format que MRI.
-        foreach (self::VARIABLES as $variable) {
-            if (! is_array($data['daily'][$variable] ?? null)) {
-                throw new RuntimeException("Observations ERA5 : la variable « {$variable} » est absente de la réponse.");
-            }
-        }
+        self::verifierVariables($data, 'Observations ERA5');
 
         cache()->save($cleCache, $data, self::DUREE_CACHE_OBS);
 
         return $data;
+    }
+
+    /**
+     * Vérifie que la réponse contient les 5 variables du contrat (VARIABLES) dans son bloc "daily".
+     *
+     * @param array<string, mixed> $data    réponse décodée d'Open-Meteo
+     * @param string               $origine début du message d'erreur (« Modèle EC_Earth3P_HR », « Observations ERA5 »)
+     *
+     * @throws RuntimeException si une variable est absente
+     */
+    private static function verifierVariables(array $data, string $origine): void
+    {
+        foreach (self::VARIABLES as $variable) {
+            if (! is_array($data['daily'][$variable] ?? null)) {
+                throw new RuntimeException("{$origine} : la variable « {$variable} » est absente de la réponse.");
+            }
+        }
     }
 
 

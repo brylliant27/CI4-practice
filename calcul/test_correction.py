@@ -9,7 +9,7 @@ import unittest
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, DOSSIER)
 
-from correction import corriger_projections  # noqa: E402
+from correction import corriger_modeles, corriger_projections  # noqa: E402
 
 
 def annees(debut, valeurs):
@@ -136,6 +136,111 @@ class TestCorrection(unittest.TestCase):
             self.assertEqual(json.loads(ko.stdout)["statut"], "erreur")
         illisible = subprocess.run([sys.executable, script], input=b"pas du json", capture_output=True)
         self.assertEqual((illisible.returncode, json.loads(illisible.stdout)["statut"]), (1, "erreur"))
+
+
+# --- Plusieurs modèles (forme {"modeles": ...}) -------------------------------------------------
+
+PERIODES_4 = [{"id_temps": 1, "type_periode": "reference"}, {"id_temps": 2, "type_periode": "reference"},
+              {"id_temps": 3, "type_periode": "projection"}, {"id_temps": 4, "type_periode": "projection"}]
+
+# L'exemple chiffré du plan (2 modèles) : ERA5 29,0 sur 2000-2019, MRI 21,9 (delta +7,1), EC 35,3 (delta -6,3)
+ERA5_PLAN = {"jours_gel": indicateur({1: annees(2000, [34, 29, 38, 31, 36, 27, 25, 33, 28, 32]),
+                                      2: annees(2010, [37, 26, 30, 24, 22, 28, 23, 31, 25, 21])})}
+MRI_PLAN = {"jours_gel": indicateur({1: annees(2000, [26, 22, 30, 24, 28, 20, 19, 25, 21, 24]),
+                                     2: annees(2010, [28, 19, 23, 18, 16, 21, 17, 24, 19, 15]),
+                                     3: annees(2030, [18, 14, 20, 12, 16, 11, 15, 13, 17, 10]),
+                                     4: annees(2040, [13, 9, 15, 8, 11, 6, 10, 7, 12, 5])})}
+EC_PLAN = {"jours_gel": indicateur({1: annees(2000, [41, 35, 44, 38, 43, 33, 31, 40, 34, 39]),
+                                    2: annees(2010, [44, 32, 37, 30, 27, 34, 29, 38, 31, 26]),
+                                    3: annees(2030, [30, 24, 33, 21, 27, 19, 25, 22, 28, 17]),
+                                    4: annees(2040, [23, 16, 26, 14, 20, 9, 18, 12, 21, 6])})}
+
+
+class TestPlusieursModeles(unittest.TestCase):
+
+    def test_I_chaque_modele_corrige_separement(self):
+        """Même méthode pour un modèle quelconque : un nom inventé marche, delta propre à chaque modèle."""
+        r = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "MODELE_QUELCONQUE": EC_PLAN}, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        self.assertEqual(r["modeles"]["MRI_AGCM3_2_S"]["delta"], {"era5": 29.0, "modele": 21.9, "valeur": 7.1})
+        self.assertEqual(r["modeles"]["MODELE_QUELCONQUE"]["delta"], {"era5": 29.0, "modele": 35.3, "valeur": -6.3})
+        # le détail par modèle garde la forme d'un modèle seul : moyenne, annees, brut, evolution
+        p = r["modeles"]["MODELE_QUELCONQUE"]["periodes"]["3"]
+        self.assertEqual((p["moyenne"], p["evolution"], p["brut"]["moyenne"]), (18.3, -10.7, 24.6))
+        # la correction d'un modèle seul donne les mêmes valeurs que la forme historique (MRI)
+        historique = corriger_projections(MRI_PLAN, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        self.assertEqual(r["modeles"]["MRI_AGCM3_2_S"]["periodes"], historique["periodes"])
+
+    def test_J_ensemble_moyenne_min_max(self):
+        r = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": EC_PLAN}, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        self.assertTrue(r["calculable"])
+        self.assertEqual((r["nb_modeles"], r["modeles_absents"]), (2, []))
+        e3, e4 = r["ensemble"]["periodes"]["3"], r["ensemble"]["periodes"]["4"]
+        self.assertEqual((e3["moyenne"], e3["min"], e3["max"], e3["evolution"], e3["nb_modeles"]), (20.0, 18.3, 21.7, -9.0, 2))
+        self.assertEqual((e4["moyenne"], e4["min"], e4["max"], e4["evolution"]), (13.5, 10.2, 16.7, -15.5))
+        self.assertEqual(e3["annees"]["2030"], 24.4)                 # (25,1 + 23,7) / 2
+        self.assertEqual(list(r["ensemble"]["periodes"]), ["3", "4"])  # projections seulement
+
+    def test_K_borne_puis_moyenne_des_modeles(self):
+        """EC 2049 : 6 - 6,3 = -0,3 borné à 0 AVANT la moyenne des modèles : (12,1 + 0) / 2 = 6,0 (pas 5,9)."""
+        r = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": EC_PLAN}, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        self.assertEqual(r["modeles"]["EC_Earth3P_HR"]["periodes"]["4"]["annees"]["2049"], 0.0)
+        self.assertEqual(r["ensemble"]["periodes"]["4"]["annees"]["2049"], 6.0)
+        for p in r["ensemble"]["periodes"].values():
+            self.assertTrue(all(v >= 0 for v in p["annees"].values()))
+
+    def test_L_les_annees_redonnent_la_moyenne(self):
+        r = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": EC_PLAN}, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        for p in r["ensemble"]["periodes"].values():
+            self.assertEqual(round(sum(p["annees"].values()) / len(p["annees"]), 1), p["moyenne"])
+            self.assertLessEqual(p["min"], p["max"])
+
+    def test_M_repli_un_seul_modele(self):
+        """EC absent, non calculable ou sans l'indicateur : nb_modeles = 1, l'ensemble = MRI corrigé."""
+        mri_seul = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN}, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        sans_seuil = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": {"jours_gel": indicateur({}, calculable=False, message="seuil absent")}},
+                                      ERA5_PLAN, PERIODES_4)["jours_gel"]
+        sans_indicateur = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": {}}, ERA5_PLAN, PERIODES_4)["jours_gel"]
+        for r in (mri_seul, sans_seuil, sans_indicateur):
+            self.assertTrue(r["calculable"])
+            self.assertEqual(r["nb_modeles"], 1)
+            mri = r["modeles"]["MRI_AGCM3_2_S"]["periodes"]["3"]
+            e3 = r["ensemble"]["periodes"]["3"]
+            self.assertEqual((e3["moyenne"], e3["min"], e3["max"], e3["annees"]), (mri["moyenne"], mri["moyenne"], mri["moyenne"], mri["annees"]))
+        self.assertEqual(mri_seul["modeles_absents"], [])
+        self.assertEqual(sans_seuil["modeles_absents"], ["EC_Earth3P_HR"])
+        self.assertIn("EC_Earth3P_HR", sans_seuil["modeles"]["EC_Earth3P_HR"]["message"])
+        self.assertEqual(sans_indicateur["modeles"]["EC_Earth3P_HR"]["message"], "indicateur absent de EC_Earth3P_HR")
+
+    def test_N_era5_non_calculable(self):
+        """Sans ERA5, aucun modèle n'est corrigé : pas d'ensemble, un seul message (sans doublon)."""
+        era5 = {"jours_gel": indicateur({}, calculable=False, message="seuil absent")}
+        r = corriger_modeles({"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": EC_PLAN}, era5, PERIODES_4)["jours_gel"]
+        self.assertFalse(r["calculable"])
+        self.assertEqual((r["nb_modeles"], r["ensemble"]), (0, None))
+        self.assertEqual(r["modeles_absents"], ["MRI_AGCM3_2_S", "EC_Earth3P_HR"])
+        self.assertEqual(r["message"], "aucun modèle corrigé (non calculable avec ERA5 : seuil absent)")
+
+    def test_O_programme_complet_plusieurs_modeles(self):
+        """Le script lancé comme par le PHP avec {"modeles": ...}, et les entrées refusées."""
+        script = os.path.join(DOSSIER, "correction.py")
+
+        def lancer(entree):
+            return subprocess.run([sys.executable, script], input=json.dumps(entree).encode("utf-8"), capture_output=True)
+
+        ok = lancer({"modeles": {"MRI_AGCM3_2_S": MRI_PLAN, "EC_Earth3P_HR": EC_PLAN}, "era5": ERA5_PLAN, "periodes": PERIODES_4})
+        self.assertEqual(ok.returncode, 0)
+        self.assertEqual(len(ok.stdout.decode("ascii").strip().splitlines()), 1)      # une seule ligne, ASCII pur
+        sortie = json.loads(ok.stdout)
+        self.assertEqual(sortie["statut"], "ok")
+        self.assertEqual(sortie["indicateurs"]["jours_gel"]["ensemble"]["periodes"]["3"]["moyenne"], 20.0)
+
+        for mauvais in ({"modeles": {}, "era5": ERA5_PLAN, "periodes": PERIODES_4},
+                        {"modeles": [], "era5": ERA5_PLAN, "periodes": PERIODES_4},
+                        {"modeles": {"MRI_AGCM3_2_S": MRI_PLAN}, "periodes": PERIODES_4},
+                        {"modeles": {"MRI_AGCM3_2_S": MRI_PLAN}, "era5": ERA5_PLAN, "periodes": PERIODES_4[:2]}):
+            ko = lancer(mauvais)
+            self.assertEqual(ko.returncode, 1)
+            self.assertEqual(json.loads(ko.stdout)["statut"], "erreur")
 
 
 if __name__ == "__main__":

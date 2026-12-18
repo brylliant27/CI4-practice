@@ -1,6 +1,6 @@
 # Décisions techniques — équipe 04
 
-*Mise à jour : 30 novembre 2026. Chaque décision est proposée par un pôle et **doit être validée par l'équipe** (cocher la case une fois validée). Une décision remplacée reste dans le fichier, barrée dans son titre, avec la raison du changement.*
+*Mise à jour : 18 décembre 2026. Chaque décision est proposée par un pôle et **doit être validée par l'équipe** (cocher la case une fois validée). Une décision remplacée reste dans le fichier, barrée dans son titre, avec la raison du changement.*
 
 ## D1 — Pile technique : application PHP, module de calcul Python du pôle DATA
 
@@ -52,17 +52,30 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 
 **Point ouvert pour le pôle DATA** : une année présente dans la série mais dont **toutes** les valeurs manquent (panne de l'API) compte pour 0 et fait baisser la moyenne. L'ancien module l'excluait. La page de résultat n'indique plus le nombre de journées manquantes (l'analyse année par année a été retirée le 30/11).
 
-## D4 — Deux horizons de 10 ans
+## D4 — Quatre périodes de 10 ans : deux de référence, deux de projection
 
 - [ ] validée par l'équipe
 
-**Décision** : référence **2011-2020**, projection **2041-2050** (table `dim_temps`).
+**Décision** : les périodes du pôle DATA, dans la table `dim_temps` (`ReferentielSeeder`) :
 
-**Pourquoi** : c'est le choix du kit. Dix ans sont le minimum pour qu'une moyenne climatique ait un sens, et vingt ans doubleraient la consommation du quota Open-Meteo (environ 520 appels pondérés par commune au lieu de 1 040). Les réponses de l'API sont gardées en cache 30 jours.
+| `id_temps` | Période | `type_periode` |
+|---|---|---|
+| 1 | 2000-2009 | `reference` |
+| 2 | 2010-2019 | `reference` |
+| 3 | 2030-2039 | `projection` |
+| 4 | 2040-2049 | `projection` |
 
-**Point ouvert (27/11)** : le travail du pôle DATA utilise quatre décennies (2000-2009, 2010-2019, 2030-2039, 2040-2049). La base partagée ne peut contenir qu'une seule version de `dim_temps` : à décider ensemble avant le déploiement. L'application accepte n'importe quel nombre de périodes ; elle compare la première et la dernière. Pour information, l'API fournit bien toute l'année 2050 (vérifié le 27/11) : la limite `ANNEE_MAX = 2049` de `openmeteo_client.py` est trop prudente.
+La **référence** est l'ensemble des deux premières périodes (2000-2019, 20 années) : c'est sur elle que se calcule la correction ERA5 (D8), et l'évolution d'une projection est comparée à sa moyenne. Le code ne contient aucune année : il lit les périodes et leur type dans `dim_temps`, et accepte n'importe quel nombre de périodes (au moins deux).
 
-## D5 — Un seul modèle : aucun indice de confiance affiché
+**Pourquoi** : c'est le découpage du travail du pôle DATA. Dix ans sont le minimum pour qu'une moyenne climatique ait un sens, et vingt ans de référence rendent la correction moins sensible à une année exceptionnelle.
+
+**Coût** : une requête par période et par modèle (environ 261 appels pondérés chacune), plus une requête ERA5 pour toute la référence (environ 522). Avec MRI et EC-Earth (D12), cela fait environ 2 610 appels pondérés pour un diagnostic non encore en cache. Les réponses de l'API sont gardées en cache 30 jours (365 jours pour ERA5).
+
+*Version précédente (24/11)* : deux horizons, référence **2011-2020** et projection **2041-2050**, choix du kit. Le point ouvert du 27/11 (la base partagée ne peut contenir qu'une seule version de `dim_temps`) a été tranché en faveur des quatre périodes du pôle DATA, celles que contient aujourd'hui `ReferentielSeeder`.
+
+## ~~D5 — Un seul modèle : aucun indice de confiance affiché~~
+
+*Remplacée le 18/12 par **D12** : un second modèle, `EC_Earth3P_HR`, est interrogé, et l'application calcule une fourchette entre les deux modèles corrigés. Ce qui reste valable : aucun « indice de confiance » en pourcentage, aucun « scénario médian », aucune source non interrogée, et la règle « d'où vient cette donnée ? » pour tout écran.*
 
 - [ ] validée par l'équipe
 
@@ -102,6 +115,8 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 
 **Repli** : si ERA5 ou la correction échoue, le diagnostic continue avec MRI brut (`corrige: false`), l'erreur est écrite dans les logs et les anciennes valeurs corrigées de la sélection sont effacées. Format du résultat : voir [`contrat-interface.md`](contrat-interface.md), section 3.
 
+**Depuis le 18/12 (D12)** : la même correction, avec la même référence ERA5, s'applique séparément à chaque modèle (MRI et EC-Earth). Rien ne change pour MRI : ses valeurs corrigées sont identiques à celles d'avant.
+
 ## D9 — Graphique année par année : SVG dessiné en PHP plutôt que Chart.js
 
 - [ ] validée par l'équipe
@@ -139,7 +154,9 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 - **Cache** : chaque réponse d'Open-Meteo est gardée 30 jours, et 365 jours pour les observations ERA5. Le quota gratuit est partagé par toute l'IUT, et un diagnostic déjà fait ne coûte plus d'appel.
 - **Quota dépassé (429)** : deux nouveaux essais, après 2 s puis 5 s. Si la clé de la promo est refusée, l'application repasse à l'API gratuite.
 - **API injoignable** : au plus 10 s pour se connecter et 30 s pour la réponse, puis un message clair, sans nouvel essai.
-- **Module de calcul** : arrêté au bout de 30 s, avec un message dans les logs.
+- **Réponse incomplète** : une réponse de l'API sans l'une des 5 variables du contrat est refusée, et n'est pas mise en cache (modèles comme ERA5).
+- **Module de calcul** : arrêté au bout de 30 s, avec un message dans les logs. Les réponses de Python passent par des fichiers temporaires, et non par des tubes : sous Windows, un tube ne rendait que les 8 192 premiers octets, et une réponse plus longue (celle de la correction à deux modèles) bloquait PHP et Python sans que le délai joue (corrigé le 18/12).
+- **Second modèle (EC-Earth) en échec** : le diagnostic continue avec MRI seul (`nb_modeles` = 1), l'erreur va dans les logs (D12).
 - **Correction ERA5 impossible** : le diagnostic continue avec MRI brut (D8) et la page le signale.
 
 **Limites** : il n'y a pas de limite au nombre de diagnostics par visiteur. Un visiteur qui demanderait beaucoup de communes différentes pourrait épuiser le quota partagé. La politique de sécurité du contenu (CSP) de CodeIgniter n'est pas activée.
@@ -164,3 +181,32 @@ ClimateApi (DEV) ─► séries du contrat v1.0 ─► calcul/calculer.py (DATA)
 - **Texte du graphique sur mobile** : le SVG est réduit à la largeur de l'écran, donc ses graduations deviennent très petites sur un téléphone (environ 6 px sur 360 px de large). Les agrandir les ferait se chevaucher. Les tableaux restent lisibles à toutes les tailles.
 
 **Pas encore fait** : un test avec un vrai lecteur d'écran (NVDA) et un audit RGAA complet.
+
+## D12 — Deux modèles corrigés : une fourchette d'incertitude
+
+- [ ] validée par l'équipe
+
+**Décision** : en plus de `MRI_AGCM3_2_S` (≈ 20 km), l'application interroge `EC_Earth3P_HR` (consortium EC-Earth, Europe, ≈ 29 km), sur les mêmes périodes et avec les mêmes 5 variables. Chaque modèle est corrigé **séparément** avec ERA5, par la méthode de D8 : `corrigé = max(0, valeur du modèle + (moyenne ERA5 − moyenne du modèle))` sur la même référence (2000-2019), année par année. Pour chaque période de projection, l'**ensemble** des modèles corrigés donne :
+- `moyenne` : moyenne de ses années, chaque année étant la moyenne des modèles corrigés pour cette année ;
+- `min` et `max` : la plus petite et la plus grande moyenne de période parmi les modèles corrigés ;
+- `evolution` : moyenne de l'ensemble − moyenne ERA5 de la référence ;
+- `nb_modeles` : le nombre de modèles corrigés utilisés, et la valeur de chaque modèle.
+
+Le calcul est fait en Python (`calcul/correction.py`, fonction `corriger_modeles`), qui accepte n'importe quel modèle ; il est testé par `calcul/test_correction.py`.
+
+**Pourquoi** : un seul modèle donne un chiffre sans aucune idée de sa fiabilité. Deux modèles d'origines différentes (Japon, Europe) montrent l'écart entre deux projections plausibles. C'est ce que demandait la « suite » de D5.
+
+**Ce n'est pas un indice de confiance** : `min`–`max` est l'écart entre **deux** modèles, pas un intervalle de probabilité. Les deux modèles suivent le même scénario d'émissions (le seul d'Open-Meteo). La page ne doit donc pas le présenter comme « la vraie valeur est entre … et … ».
+
+**Stockage** : deux lignes dans `dim_modele`, sans nouvelle table : `EC_Earth3P_HR` (EC-Earth brut, id 4) et `EC_Earth_anomalie_corrige` (« EC-Earth corrigé », id 5), enregistrés dans `fact_indicateur` et `fact_indicateur_annuel` comme MRI. L'**ensemble n'est pas stocké** : il se recalcule à chaque diagnostic à partir des modèles corrigés, qui sont en base. C'est la seule exception à la règle « le JSON ne contient jamais une valeur absente de la base » ([`contrat-interface.md`](contrat-interface.md), section 3).
+
+**Repli** :
+- MRI reste **obligatoire** : s'il échoue, le diagnostic échoue, comme avant ;
+- si EC-Earth échoue (API, quota, modèle absent de `dim_modele`, module), l'erreur va dans les logs et le diagnostic continue avec MRI seul : `nb_modeles` = 1, `modeles_absents` = `["EC_Earth3P_HR"]`, et les anciennes valeurs d'EC-Earth de la sélection sont effacées ;
+- si ERA5 ou la correction échoue : MRI brut seul (D8), `nb_modeles` = 1, pas d'ensemble.
+
+**Compatibilité** : les champs déjà lus par la page (`source`, `moyenne`, `annees`, `brut`, `evolution`, `delta`) gardent les valeurs de **MRI corrigé** : la page actuelle s'affiche exactement comme avant. L'ensemble et le détail par modèle sont dans des clés nouvelles (`ensemble`, `modeles`, `nb_modeles`, `modeles_absents`).
+
+**Coût** : un diagnostic non encore en cache passe de 5 à 9 requêtes à l'API (4 pour MRI, 4 pour EC-Earth, 1 pour ERA5), soit environ 2 610 appels pondérés au lieu de 1 566. Le cache (30 jours pour les modèles, 365 jours pour ERA5) évite de les refaire.
+
+**Suite (pôle DEV)** : afficher la fourchette sur la page et le graphique, puis remonter l'ensemble dans les champs principaux et retirer les anciennes clés une fois la page adaptée.
