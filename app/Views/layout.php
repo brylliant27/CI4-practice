@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <?php // Chaque vue échappe elle-même le contenu de sa section « titre ». ?>
     <title><?= $this->renderSection('titre') ?: 'Accueil' ?> · Climat &amp; Cultures</title>
-    <link rel="stylesheet" href="<?= base_url('css/style.css') ?>">
+    <?php // ?v= : date de modification du fichier. Elle change à chaque nouvelle version de la feuille,
+          // ce qui oblige le navigateur à la recharger au lieu de garder l'ancienne en cache. ?>
+    <link rel="stylesheet" href="<?= base_url('css/style.css') ?>?v=<?= @filemtime(FCPATH . 'css/style.css') ?: '1' ?>">
 </head>
 <body>
     <?php // Lien d'évitement : au clavier, il permet de sauter l'en-tête. Il n'apparaît qu'au focus. ?>
