@@ -16,6 +16,8 @@ use App\Libraries\ServiceDiagnostic;
 $ind       = $resultats['indicateurs'][$code]; // les valeurs
 $affichage = $indicateurs[$code];              // la présentation
 $corrige   = $ind['corrige'];
+// Deux modèles corrigés utilisés pour cet indicateur (D12) ; sinon les textes parlent d'un seul modèle
+$deuxModeles = ($ind['nb_modeles'] ?? 1) >= 2;
 
 // Années couvertes par les périodes de référence et de projection de cet indicateur
 $annees = static function (string $type) use ($ind): string {
@@ -26,9 +28,11 @@ $annees = static function (string $type) use ($ind): string {
 
 // Nom lisible de la source d'une période (champ « source » de resultats : un code de dim_modele)
 $nomsSources = [
-    ClimateApi::MODELE_OBSERVATIONS   => 'Observations (ERA5)',
-    ServiceDiagnostic::MODELE_CORRIGE => $modele['libelle'] . ' corrigé',
-    ClimateApi::MODELE_DEFAUT         => $modele['libelle'] . ' (brut)',
+    ClimateApi::MODELE_OBSERVATIONS          => 'Observations (ERA5)',
+    ServiceDiagnostic::MODELE_CORRIGE        => $modele['libelle'] . ' corrigé',
+    ClimateApi::MODELE_DEFAUT                => $modele['libelle'] . ' (brut)',
+    ServiceDiagnostic::MODELE_SECOND_CORRIGE => 'EC-Earth3P-HR corrigé',
+    ClimateApi::MODELE_SECOND                => 'EC-Earth3P-HR (brut)',
 ];
 
 // Écart signé : « +1,3 », « -0,5 », ou « — » s'il n'y en a pas
@@ -81,6 +85,18 @@ $source = $source === '' ? 'non sourcé' : $source;
         ?>
         <p class="verdict"><?= esc(Indicateurs::evolution($code, Indicateurs::moyenneDesAnnees($ind['periodes'], 'reference'), $horizon['moyenne'] ?? null, $ind['unite'])) ?></p>
 
+        <?php
+        // Incertitude (D12) : le verdict reste celui de MRI corrigé ; on ajoute l'écart entre les deux
+        // modèles corrigés pour la dernière projection. Ce n'est pas un intervalle de confiance.
+        $fourchette = Indicateurs::fourchette($horizon['ensemble'] ?? null, $ind['unite']);
+        ?>
+        <?php if ($fourchette !== null): ?>
+            <p>Avec un second modèle (EC-Earth3P-HR), <?= $horizon['annee_debut'] ?>-<?= $horizon['annee_fin'] ?> :
+                <strong><?= esc($fourchette) ?></strong>. C'est l'écart entre deux modèles, pas une certitude.</p>
+        <?php elseif ($corrige && in_array(ClimateApi::MODELE_SECOND, $ind['modeles_absents'] ?? [], true)): ?>
+            <p class="discret">Second modèle indisponible pour ce diagnostic : une seule projection est affichée.</p>
+        <?php endif ?>
+
         <?php if ($affichage['seuils'] !== []): ?>
             <p>
                 <?php foreach ($affichage['seuils'] as $libelle => $valeur): ?>
@@ -123,6 +139,10 @@ $source = $source === '' ? 'non sourcé' : $source;
         <?php endif ?>
 
         <h3>Moyenne par décennie</h3>
+        <?php
+        // Colonne « fourchette » seulement si au moins une projection a ses deux modèles (D12)
+        $avecFourchette = array_filter($projections, static fn (array $p) => Indicateurs::fourchette($p['ensemble'] ?? null, $ind['unite']) !== null) !== [];
+        ?>
         <?php // tabindex="0" : sur petit écran, le tableau défile aussi au clavier (flèches gauche et droite) ?>
         <div class="tableau-defilant" tabindex="0" role="region" aria-label="Moyenne par décennie">
             <table>
@@ -133,6 +153,7 @@ $source = $source === '' ? 'non sourcé' : $source;
                         <th scope="col">Moyenne</th>
                         <th scope="col">Écart à <?= $annees('reference') ?></th>
                         <?php if ($corrige): ?><th scope="col">Avant correction</th><?php endif ?>
+                        <?php if ($avecFourchette): ?><th scope="col">Fourchette des 2 modèles</th><?php endif ?>
                     </tr>
                 </thead>
                 <tbody>
@@ -144,6 +165,9 @@ $source = $source === '' ? 'non sourcé' : $source;
                             <td class="nombre"><?= $p['type'] === 'reference' ? 'référence' : $signe($p['evolution'] ?? null) ?></td>
                             <?php if ($corrige): ?>
                                 <td class="nombre"><?= isset($p['brut']) ? fr_nombre($p['brut']['moyenne']) . ' ' . esc($ind['unite']) : '—' ?></td>
+                            <?php endif ?>
+                            <?php if ($avecFourchette): ?>
+                                <td class="nombre"><?= esc(Indicateurs::fourchette($p['ensemble'] ?? null, $ind['unite']) ?? '—') ?></td>
                             <?php endif ?>
                         </tr>
                     <?php endforeach ?>
@@ -198,6 +222,11 @@ $source = $source === '' ? 'non sourcé' : $source;
            le climat passé : il peut, par exemple, annoncer moins de jours de gel qu'il n'y en a eu. Les nombres
            peuvent donc être décalés ; l'<strong>évolution</strong> entre les périodes est plus fiable.</p>
     <?php endif ?>
+    <?php if ($deuxModeles): ?>
+        <p>La <strong>fourchette</strong> donne l'écart entre les deux modèles corrigés, <?= esc($modele['libelle']) ?>
+           et EC-Earth3P-HR. Ils suivent le même scénario d'émissions : ce n'est pas un intervalle de probabilité, et la
+           valeur réelle peut en sortir. Une fourchette large veut dire que les modèles ne sont pas d'accord.</p>
+    <?php endif ?>
     <p>Une projection n'est pas une prévision : la valeur d'une année précise ne se réalisera pas telle quelle.
        Regardez la tendance d'une décennie à l'autre plutôt que les pics d'une année.</p>
 </section>
@@ -206,9 +235,17 @@ $source = $source === '' ? 'non sourcé' : $source;
     <h2>D'où viennent ces données ?</h2>
     <dl class="sources">
         <dt>Projections climatiques</dt>
-        <dd>Open-Meteo Climate API, modèle <?= esc($modele['libelle']) ?>
-            (<?= esc($modele['institut']) ?>, maille d'environ <?= esc((string) $modele['resolution_km']) ?> km).
-            <strong>Un seul modèle</strong> est interrogé : l'incertitude entre modèles n'est pas encore mesurée.</dd>
+        <?php if ($deuxModeles): ?>
+            <dd>Open-Meteo Climate API, deux modèles : <?= esc($modele['libelle']) ?>
+                (<?= esc($modele['institut']) ?>, maille d'environ <?= esc((string) $modele['resolution_km']) ?> km)
+                et EC-Earth3P-HR (consortium EC-Earth, Europe, maille d'environ 29 km). Chacun est corrigé
+                séparément par les observations ; les valeurs affichées sont celles de <?= esc($modele['libelle']) ?>,
+                la fourchette donne l'écart entre les deux.</dd>
+        <?php else: ?>
+            <dd>Open-Meteo Climate API, modèle <?= esc($modele['libelle']) ?>
+                (<?= esc($modele['institut']) ?>, maille d'environ <?= esc((string) $modele['resolution_km']) ?> km).
+                <strong>Un seul modèle</strong> est utilisé pour ce résultat : l'incertitude entre modèles n'est pas mesurée ici.</dd>
+        <?php endif ?>
         <dt>Observations du passé</dt>
         <dd>Open-Meteo Historical Weather API, réanalyse ERA5-Seamless (Copernicus / ECMWF) : elle reconstitue
             le temps qu'il a fait à partir des mesures. Elle sert de référence et de base à la correction des projections.</dd>

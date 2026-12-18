@@ -210,3 +210,13 @@ Le calcul est fait en Python (`calcul/correction.py`, fonction `corriger_modeles
 **Coût** : un diagnostic non encore en cache passe de 5 à 9 requêtes à l'API (4 pour MRI, 4 pour EC-Earth, 1 pour ERA5), soit environ 2 610 appels pondérés au lieu de 1 566. Le cache (30 jours pour les modèles, 365 jours pour ERA5) évite de les refaire.
 
 **Suite (pôle DEV)** : afficher la fourchette sur la page et le graphique, puis remonter l'ensemble dans les champs principaux et retirer les anciennes clés une fois la page adaptée.
+
+**Fait côté DEV le 18/12** (version minimale) :
+- sous la phrase d'évolution : « Avec un second modèle (EC-Earth3P-HR), 2040-2049 : entre X et Y », suivi de « C'est l'écart entre deux modèles, pas une certitude » ; si EC-Earth a échoué, une mention discrète « second modèle indisponible » ;
+- dans le tableau par décennie : une colonne « Fourchette des 2 modèles » pour les projections, absente s'il n'y a qu'un modèle ;
+- encadrés « Comment lire ces valeurs ? » et « D'où viennent ces données ? » : les deux modèles nommés, et la fourchette présentée comme un écart entre modèles, pas un intervalle de probabilité ;
+- la phrase « entre X et Y » vient de `Indicateurs::fourchette()`, testée par PHPUnit (`tests/unit/IndicateursTest.php`).
+
+**Choix** : la phrase d'évolution et le **graphique restent sur MRI corrigé**, pour que la phrase, le graphique et le tableau montrent les mêmes nombres ; la fourchette s'ajoute à côté.
+
+**Pas fait** (pas de sprint 3) : les modèles dans le graphique, et l'ensemble à la place de MRI corrigé dans les champs principaux.

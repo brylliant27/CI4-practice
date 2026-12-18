@@ -10,7 +10,7 @@ Les tests n'utilisent ni la base de données ni l'API Open-Meteo : ils tournent 
 
 | Fichier | Ce qui est vérifié |
 |---|---|
-| `unit/IndicateursTest.php` | Phrase d'évolution (hausse ou baisse, stable, données manquantes) et moyenne de référence (années manquantes ignorées) |
+| `unit/IndicateursTest.php` | Phrase d'évolution (hausse ou baisse, stable, données manquantes), moyenne de référence (années manquantes ignorées) et fourchette des deux modèles (absente avec un seul modèle, D12) |
 | `unit/GraphiqueAnnuelTest.php` | Graduations de l'axe, graphique vide sans période, SVG avec `role="img"` et titre échappé |
 | `feature/DiagnosticValidationTest.php` | Une commune qui n'est pas un nombre ou un indicateur inconnu donne une erreur 400 (D10) |
 
