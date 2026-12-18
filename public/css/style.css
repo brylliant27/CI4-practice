@@ -2,7 +2,7 @@
 :root {
     --texte: #1d2a22;
     --discret: #5b6b61;
-    --fond: #f4f6f2;
+    --fond: #f7f9f6;
     --carte: #ffffff;
     --bord: #dde3dc;
     --vert: #2f6b3a;
@@ -13,7 +13,9 @@
     --alerte-fond: #fff4e0;
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
-    --rayon: 10px;
+    --rayon: 14px;
+    /* Ombre douce des cartes : deux couches, une nette et proche, une large et très légère */
+    --ombre: 0 1px 2px rgba(29, 42, 34, .06), 0 4px 16px rgba(29, 42, 34, .06);
 }
 
 * { box-sizing: border-box; }
@@ -26,9 +28,10 @@ body {
 }
 
 a { color: var(--vert); }
-h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .6rem; }
-h2 { font-size: 1.25rem; margin: 1.4rem 0 .5rem; }
-h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+/* Titres : plus grands et plus gras, lettres légèrement resserrées */
+h1 { font-size: 1.85rem; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; margin: 0 0 .6rem; }
+h2 { font-size: 1.3rem; font-weight: 650; letter-spacing: -.01em; margin: 1.4rem 0 .5rem; }
+h3 { font-size: 1.05rem; font-weight: 650; margin: 1.2rem 0 .3rem; }
 .carte > h2:first-child { margin-top: 0; }
 
 .conteneur { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
@@ -40,7 +43,13 @@ h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
 main:focus { outline: none; }
 
 /* En-tête et pied */
-.entete { background: var(--vert-fonce); color: #fff; }
+.entete { background: var(--vert-fonce); color: #fff; box-shadow: 0 2px 8px rgba(29, 42, 34, .15); }
+/* Sur grand écran, l'en-tête reste en haut pendant le défilement (sur mobile, il prendrait trop de place).
+   scroll-padding-top : un lien vers #contenu ne cache pas le début de la page sous l'en-tête. */
+@media (min-width: 601px) {
+    html { scroll-padding-top: 4.5rem; }
+    .entete { position: sticky; top: 0; z-index: 5; }
+}
 .entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .8rem; padding-bottom: .8rem; }
 .entete a { color: #fff; text-decoration: none; }
 .entete nav { display: flex; flex-wrap: wrap; gap: 1rem; }
@@ -51,12 +60,15 @@ main:focus { outline: none; }
 
 main { padding-top: 1.5rem; }
 
+/* Cartes : une ombre douce remplace le bord gris. Le bord reste, transparent : en mode « contraste
+   élevé » de Windows, les ombres disparaissent mais le bord redevient visible. */
 .carte {
     background: var(--carte);
-    border: 1px solid var(--bord);
+    border: 1px solid transparent;
     border-radius: var(--rayon);
-    padding: 1.2rem 1.4rem;
-    margin-bottom: 1.2rem;
+    box-shadow: var(--ombre);
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1.4rem;
 }
 .intro { font-size: 1.05rem; }
 .discret { color: var(--discret); font-size: .92rem; }
@@ -65,13 +77,22 @@ main { padding-top: 1.5rem; }
 .formulaire { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin: 1rem 0 .5rem; }
 .formulaire label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; font-size: .95rem; }
 /* Bord des champs : #8a958d donne 3,1:1 sur blanc (minimum WCAG 3:1 pour le contour d'un champ) */
-select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; border-radius: 6px; min-width: 14rem; background: #fff; }
+/* Champs de saisie seulement : les cases à cocher des filtres du graphique gardent leur taille normale */
+:is(select, input):not([type="checkbox"], [type="radio"]) {
+    font: inherit; padding: .6rem .75rem; border: 1px solid #8a958d; border-radius: 8px; min-width: 14rem; background: #fff;
+    transition: border-color .15s, box-shadow .15s;
+}
+/* Au focus : halo vert autour du champ, en plus du contour orange commun à tous les éléments */
+:is(select, input):not([type="checkbox"], [type="radio"]):focus-visible { border-color: var(--vert); box-shadow: 0 0 0 4px rgba(47, 107, 58, .18); }
 .bouton {
     display: inline-block; font: inherit; font-weight: 600; cursor: pointer;
-    padding: .55rem 1.1rem; border-radius: 6px; border: 2px solid var(--vert);
+    padding: .6rem 1.2rem; border-radius: 8px; border: 2px solid var(--vert);
     background: var(--vert); color: #fff; text-decoration: none;
+    transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s;
 }
-.bouton:hover, .bouton:focus { background: var(--vert-fonce); border-color: var(--vert-fonce); }
+/* Au survol : le bouton fonce et se soulève d'un pixel, avec une ombre */
+.bouton:hover, .bouton:focus { background: var(--vert-fonce); border-color: var(--vert-fonce); box-shadow: 0 3px 10px rgba(29, 42, 34, .18); }
+.bouton:hover { transform: translateY(-1px); }
 .bouton.secondaire { background: #fff; color: var(--vert); }
 .bouton.secondaire:hover, .bouton.secondaire:focus { background: var(--succes-fond); }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
@@ -81,12 +102,13 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
 .entete :focus-visible { outline-color: #fff; }
 
 /* Messages */
-.message { padding: .7rem 1rem; border-radius: 6px; border-left: 4px solid; }
+.message { padding: .75rem 1rem; border-radius: 10px; border-left: 4px solid; }
 .message.alerte { background: var(--alerte-fond); border-color: var(--alerte-bord); }
 .message.succes { background: var(--succes-fond); border-color: var(--vert); }
 .etiquette { display: inline-block; background: #eef3ee; border: 1px solid var(--bord); border-radius: 999px; padding: .15rem .7rem; font-size: .92rem; }
-.verdict { font-size: 1.15rem; font-weight: 700; padding: .8rem 1rem; background: var(--succes-fond); border-radius: 6px; }
-.avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); }
+/* Verdict, messages et encadré « Comment lire » : même barre de couleur à gauche, coins arrondis */
+.verdict { font-size: 1.2rem; font-weight: 700; line-height: 1.4; padding: .9rem 1.1rem; background: var(--succes-fond); border-left: 4px solid var(--vert); border-radius: 10px; }
+.avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); border-left: 4px solid var(--alerte-bord); }
 
 /* Légende des périodes */
 .pastille { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .3rem 0 .15rem; vertical-align: -1px; }
@@ -106,8 +128,16 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
     padding: .3rem .8rem; border: 1px solid var(--bord); border-radius: 999px;
     background: #fff; color: var(--texte); text-decoration: none; font-size: .92rem;
 }
+.onglets a { transition: background-color .15s, border-color .15s, box-shadow .15s; }
 .onglets a:hover, .onglets a:focus { border-color: var(--vert); background: var(--succes-fond); }
-.onglets a[aria-current="page"] { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; }
+/* Onglet de l'indicateur affiché : plein, avec une ombre pour le détacher des autres */
+.onglets a[aria-current="page"] { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(47, 107, 58, .3); }
+
+/* Moins d'animations demandées par le système : pas de transition ni de déplacement */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
+    .bouton:hover { transform: none; }
+}
 
 /* Graphique année par année (SVG dessiné par App\Libraries\GraphiqueAnnuel) */
 .graphique { display: block; width: 100%; height: auto; margin: 1rem 0 .4rem; font-size: 12px; }
@@ -158,10 +188,16 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
 .graphique-filtrable:has(.filtre-autre:checked) .graphique .courbe.autre-modele { display: inline; }
 
 /* Tableaux */
-.tableau-defilant { overflow-x: auto; }
+/* Cadre arrondi autour des tableaux : overflow-x coupe aussi les coins du tableau */
+.tableau-defilant { overflow-x: auto; border: 1px solid var(--bord); border-radius: 10px; }
+.tableau-defilant tbody tr:last-child > * { border-bottom: 0; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--bord); vertical-align: top; }
-thead th { background: #eef3ee; }
+/* En-tête discret : petites capitales grises (#5b6b61 sur #eef3ee : 5:1, au-dessus du minimum de 4,5:1) */
+thead th { background: #eef3ee; color: var(--discret); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+/* Une ligne sur deux légèrement teintée, et la ligne survolée surlignée */
+tbody tr:nth-child(even) { background: var(--fond); }
+tbody tr:hover { background: var(--succes-fond); }
 td.nombre { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 details { margin-top: 1rem; }
@@ -171,8 +207,10 @@ summary { cursor: pointer; font-weight: 600; color: var(--vert); }
 .sources dd { margin: .1rem 0 0; }
 
 @media (max-width: 600px) {
+    .carte { padding: 1.1rem 1rem; }
+    h1 { font-size: 1.55rem; }
     .barre-ligne { grid-template-columns: 1fr; gap: .2rem; }
     .barre-valeur { text-align: left; }
-    select, input { min-width: 0; width: 100%; }
+    :is(select, input):not([type="checkbox"], [type="radio"]) { min-width: 0; width: 100%; }
     .formulaire label { width: 100%; }
 }
