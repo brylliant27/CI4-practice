@@ -9,6 +9,7 @@
     --vert-fonce: #224f2b;
     --ref: #1f5fa8;   /* période de référence */
     --fut: #c2571a;   /* horizon 2050 */
+    --autre: #6a3d9a; /* second modèle corrigé (EC-Earth) */
     --alerte-fond: #fff4e0;
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
@@ -121,6 +122,8 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
 .graphique .courbe.ref, .graphique .moyenne.ref { stroke: var(--ref); }
 .graphique .courbe.fut, .graphique .moyenne.fut { stroke: var(--fut); }
 .graphique .courbe.brut { stroke: #8a958d; stroke-width: 1.5; stroke-dasharray: 5 4; }
+/* Second modèle corrigé (EC-Earth) : tirets violets, sans points ; caché tant que sa case n'est pas cochée */
+.graphique .courbe.autre-modele { stroke: var(--autre); stroke-width: 2; stroke-dasharray: 8 3; display: none; }
 /* Zone de survol d'un point : transparente (« transparent » compte pour la souris, « none » non) ;
    un anneau apparaît au survol pour montrer le point choisi */
 .graphique .zone { fill: transparent; cursor: help; }

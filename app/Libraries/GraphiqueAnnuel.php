@@ -6,12 +6,16 @@ namespace App\Libraries;
  * Graphique SVG des valeurs année par année d'un indicateur (pôle DEV).
  *
  * Entrée : les périodes d'un indicateur, telles que les donne la clé « resultats » de
- * ServiceDiagnostic::executer() (type, annee_debut, annee_fin, moyenne, annees, brut).
+ * ServiceDiagnostic::executer() (type, annee_debut, annee_fin, moyenne, annees, brut, source, modeles).
  * Sortie : une balise <svg> écrite dans la page, sans JavaScript ni bibliothèque.
  *
  * Repère : les années vont de gauche à droite, les valeurs de bas en haut, à partir de 0.
  * Chaque année occupe une « case » d'une unité de large. x(2000) est le bord gauche de la
  * case de 2000, et le point de 2000 est placé au milieu de sa case, en x(2000.5).
+ *
+ * Filtres de courbes (D12) : chaque série a sa classe CSS (« fut », « brut », « autre-modele ») sur
+ * sa courbe, ses points, ses bulles et ses moyennes. Les cases à cocher de la page les affichent ou
+ * les cachent en CSS. La courbe des autres modèles corrigés (EC-Earth) est cachée par défaut.
  */
 final class GraphiqueAnnuel
 {
@@ -190,13 +194,15 @@ final class GraphiqueAnnuel
     }
 
     /**
-     * Les courbes : MRI avant correction en pointillés (dessous), puis les valeurs affichées,
-     * et un point par année. Survoler un point affiche une bulle avec l'année et sa valeur (voir point()).
+     * Les courbes : MRI avant correction en pointillés (dessous), les autres modèles corrigés
+     * (EC-Earth, sans points), puis les valeurs affichées, et un point par année. Survoler un point
+     * affiche une bulle avec l'année et sa valeur (voir survol()).
      */
     private function courbes(): array
     {
         $affichees = []; // [année, valeur, 'ref' ou 'fut']
         $brutes    = [];
+        $autres    = [];
         foreach ($this->periodes as $p) {
             $type = $p['type'] === 'reference' ? 'ref' : 'fut';
             foreach ($p['annees'] as $annee => $valeur) {
@@ -205,10 +211,15 @@ final class GraphiqueAnnuel
             foreach ($p['brut']['annees'] ?? [] as $annee => $valeur) {
                 $brutes[] = [(int) $annee, $valeur, 'brut'];
             }
+            foreach (self::autresModeles($p) as $modele) {
+                foreach ($modele['annees'] as $annee => $valeur) {
+                    $autres[] = [(int) $annee, $valeur, 'autre-modele'];
+                }
+            }
         }
 
         $elements = [];
-        foreach ([...self::morceaux($brutes), ...self::morceaux($affichees)] as $morceau) {
+        foreach ([...self::morceaux($brutes), ...self::morceaux($autres), ...self::morceaux($affichees)] as $morceau) {
             $coordonnees = array_map(fn (array $point) => self::n($this->x($point[0] + 0.5)) . ',' . self::n($this->y((float) $point[1])), $morceau);
             $elements[]  = '<polyline class="courbe ' . $morceau[0][2] . '" points="' . implode(' ', $coordonnees) . '"/>';
         }
@@ -221,8 +232,8 @@ final class GraphiqueAnnuel
             $elements[] = '<circle class="point ' . $type . '" cx="' . self::n($this->x($annee + 0.5))
                 . '" cy="' . self::n($this->y((float) $valeur)) . '" r="3"/>';
         }
-        foreach ($points as [$annee, $valeur]) {
-            $elements[] = $this->survol($annee, (float) $valeur);
+        foreach ($points as [$annee, $valeur, $type]) {
+            $elements[] = $this->survol($annee, (float) $valeur, $type);
         }
 
         return $elements;
@@ -233,7 +244,7 @@ final class GraphiqueAnnuel
      * La bulle est cachée ; le CSS l'affiche dès que la souris entre dans la zone (.point-groupe:hover),
      * sans le délai d'une infobulle <title> et sans JavaScript.
      */
-    private function survol(int $annee, float $valeur): string
+    private function survol(int $annee, float $valeur, string $type): string
     {
         $x     = $this->x($annee + 0.5);
         $y     = $this->y($valeur);
@@ -247,7 +258,7 @@ final class GraphiqueAnnuel
         $gauche = min(max($x - $largeur / 2, self::MARGE_GAUCHE), self::LARGEUR - self::MARGE_DROITE - $largeur);
         $haut   = $y - 10 - $hauteur >= 0 ? $y - 10 - $hauteur : $y + 10;
 
-        return '<g class="point-groupe">'
+        return '<g class="point-groupe ' . $type . '">'
             . '<circle class="zone" cx="' . self::n($x) . '" cy="' . self::n($y) . '" r="7"/>'
             . '<g class="bulle">'
             . '<rect x="' . self::n($gauche) . '" y="' . self::n($haut) . '" width="' . self::n($largeur) . '" height="' . $hauteur . '" rx="4"/>'
@@ -283,12 +294,32 @@ final class GraphiqueAnnuel
         return array_values(array_filter($morceaux, static fn (array $m) => count($m) >= 2));
     }
 
-    /** Toutes les valeurs dessinées (MRI avant correction compris) : l'échelle doit toutes les contenir. */
+    /**
+     * Modèles corrigés d'une projection autres que celui des valeurs affichées (clé « modeles » de
+     * « resultats », reconnus par leur « source ») : EC-Earth quand l'affichage est MRI corrigé.
+     *
+     * @param array<string, mixed> $periode
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function autresModeles(array $periode): array
+    {
+        return array_values(array_filter(
+            $periode['modeles'] ?? [],
+            static fn (array $m) => ($m['source'] ?? null) !== ($periode['source'] ?? null) && is_array($m['annees'] ?? null)
+        ));
+    }
+
+    /**
+     * Toutes les valeurs dessinées (MRI avant correction et autres modèles compris, même cachés) :
+     * l'échelle doit toutes les contenir, et elle ne change pas quand on coche ou décoche une courbe.
+     */
     private function valeurs(): array
     {
         $valeurs = [];
         foreach ($this->periodes as $p) {
-            foreach ([...array_values($p['annees']), ...array_values($p['brut']['annees'] ?? [])] as $valeur) {
+            $autres = array_merge([], ...array_map(static fn (array $m) => array_values($m['annees']), self::autresModeles($p)));
+            foreach ([...array_values($p['annees']), ...array_values($p['brut']['annees'] ?? []), ...$autres] as $valeur) {
                 if ($valeur !== null) {
                     $valeurs[] = (float) $valeur;
                 }

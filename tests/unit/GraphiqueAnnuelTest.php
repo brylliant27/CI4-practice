@@ -35,4 +35,30 @@ final class GraphiqueAnnuelTest extends CIUnitTestCase
         $this->assertStringContainsString('&lt;script&gt;Gel&lt;/script&gt;', $svg);
         $this->assertStringNotContainsString('<script>', $svg);
     }
+
+    public function testCourbeDuSecondModeleSeulementSiElleExiste(): void
+    {
+        $projection = [
+            'type'        => 'projection',
+            'annee_debut' => 2040,
+            'annee_fin'   => 2041,
+            'moyenne'     => 5.0,
+            'source'      => 'MRI_anomalie_corrige',
+            'annees'      => [2040 => 4.0, 2041 => 6.0],
+        ];
+        $sansSecond = GraphiqueAnnuel::dessiner([$projection], 'jours', 'Titre', 'Description');
+
+        // EC-Earth à 30 jours : l'axe monte jusqu'à 30, même si sa courbe est cachée au départ
+        $projection['modeles'] = [
+            'MRI_AGCM3_2_S' => ['source' => 'MRI_anomalie_corrige', 'annees' => [2040 => 4.0, 2041 => 6.0]],
+            'EC_Earth3P_HR' => ['source' => 'EC_Earth_anomalie_corrige', 'annees' => [2040 => 30.0, 2041 => 28.0]],
+        ];
+        $avecSecond = GraphiqueAnnuel::dessiner([$projection], 'jours', 'Titre', 'Description');
+
+        $this->assertStringNotContainsString('autre-modele', $sansSecond);
+        $this->assertSame(1, substr_count($avecSecond, 'class="courbe autre-modele"'));
+        $this->assertStringContainsString('>30</text>', $avecSecond);
+        // Les points et bulles de MRI corrigé portent la classe de leur série (pour les filtres)
+        $this->assertStringContainsString('class="point-groupe fut"', $avecSecond);
+    }
 }
