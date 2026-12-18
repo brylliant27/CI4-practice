@@ -81,6 +81,18 @@ $source = $source === '' ? 'non sourcé' : $source;
         ?>
         <p class="verdict"><?= esc(Indicateurs::evolution($code, Indicateurs::moyenneDesAnnees($ind['periodes'], 'reference'), $horizon['moyenne'] ?? null, $ind['unite'])) ?></p>
 
+        <?php
+        // Incertitude (D12) : le verdict reste celui de MRI corrigé ; on ajoute l'écart entre les deux
+        // modèles corrigés pour la dernière projection. Ce n'est pas un intervalle de confiance.
+        $fourchette = Indicateurs::fourchette($horizon['ensemble'] ?? null, $ind['unite']);
+        ?>
+        <?php if ($fourchette !== null): ?>
+            <p>Avec un second modèle (EC-Earth3P-HR), <?= $horizon['annee_debut'] ?>-<?= $horizon['annee_fin'] ?> :
+                <strong><?= esc($fourchette) ?></strong>. C'est l'écart entre deux modèles, pas une certitude.</p>
+        <?php elseif ($corrige && in_array(ClimateApi::MODELE_SECOND, $ind['modeles_absents'] ?? [], true)): ?>
+            <p class="discret">Second modèle indisponible pour ce diagnostic : une seule projection est affichée.</p>
+        <?php endif ?>
+
         <?php if ($affichage['seuils'] !== []): ?>
             <p>
                 <?php foreach ($affichage['seuils'] as $libelle => $valeur): ?>
