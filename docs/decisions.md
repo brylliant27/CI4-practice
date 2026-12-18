@@ -133,7 +133,9 @@ La **référence** est l'ensemble des deux premières périodes (2000-2019, 20 a
 
 **Ce que l'on reprend de `dataviz`** : les mêmes données (`periodes[].annees` et `brut.annees` de la clé « resultats », voir [`contrat-interface.md`](contrat-interface.md)) et la même lecture : passé, projection corrigée et projection brute en pointillés.
 
-**Limite** : le graphique est moins interactif que Chart.js (pas de zoom, pas de légende cliquable pour masquer une courbe).
+**Limite** : le graphique est moins interactif que Chart.js (pas de zoom).
+
+*Ajout du 18/12 (D12)* : la légende permet maintenant de masquer ou d'afficher les courbes de projection (cases à cocher). Ce filtre est fait en CSS (`:has()`), toujours sans JavaScript. Un navigateur qui ne connaît pas `:has()` affiche le graphique par défaut, et ses cases sont sans effet.
 
 ## D10 — Sécurité et robustesse : pas de comptes, des entrées contrôlées, des pannes prévues
 
@@ -219,4 +221,12 @@ Le calcul est fait en Python (`calcul/correction.py`, fonction `corriger_modeles
 
 **Choix** : la phrase d'évolution et le **graphique restent sur MRI corrigé**, pour que la phrase, le graphique et le tableau montrent les mêmes nombres ; la fourchette s'ajoute à côté.
 
-**Pas fait** (pas de sprint 3) : les modèles dans le graphique, et l'ensemble à la place de MRI corrigé dans les champs principaux.
+**Ajouté ensuite le 18/12, sur une idée d'un membre de l'équipe : filtres de courbes sur le graphique.** Avec deux modèles, la légende devient « Courbes affichées » :
+- MRI corrigé (courbe, points, bulles et moyennes des projections) et MRI avant correction sont cochés ;
+- EC-Earth corrigé est **décoché** : sa courbe (tirets violets, sans points) n'apparaît que si on coche sa case ;
+- le passé observé (ERA5) et les bandes de fond restent toujours affichés ;
+- l'axe des valeurs tient compte d'EC-Earth même caché, pour que l'échelle ne change pas quand on coche une case.
+
+La page par défaut reste donc celle de MRI corrigé, comme le verdict et le tableau. Le filtre est fait en CSS, sans JavaScript (voir D9).
+
+**Pas fait** (pas de sprint 3) : l'ensemble (moyenne des deux modèles) à la place de MRI corrigé dans les champs principaux, et une bande min-max sur le graphique.
