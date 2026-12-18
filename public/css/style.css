@@ -9,6 +9,7 @@
     --vert-fonce: #224f2b;
     --ref: #1f5fa8;   /* période de référence */
     --fut: #c2571a;   /* horizon 2050 */
+    --autre: #6a3d9a; /* second modèle corrigé (EC-Earth) */
     --alerte-fond: #fff4e0;
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
@@ -121,6 +122,8 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
 .graphique .courbe.ref, .graphique .moyenne.ref { stroke: var(--ref); }
 .graphique .courbe.fut, .graphique .moyenne.fut { stroke: var(--fut); }
 .graphique .courbe.brut { stroke: #8a958d; stroke-width: 1.5; stroke-dasharray: 5 4; }
+/* Second modèle corrigé (EC-Earth) : tirets violets, sans points ; caché tant que sa case n'est pas cochée */
+.graphique .courbe.autre-modele { stroke: var(--autre); stroke-width: 2; stroke-dasharray: 8 3; display: none; }
 /* Zone de survol d'un point : transparente (« transparent » compte pour la souris, « none » non) ;
    un anneau apparaît au survol pour montrer le point choisi */
 .graphique .zone { fill: transparent; cursor: help; }
@@ -142,6 +145,17 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
 .trait.fut { border-color: var(--fut); }
 .trait.brut { border-top: 2px dashed #8a958d; }
 .trait.moyenne { border-top: 3px dotted var(--discret); }
+.trait.autre-modele { border-top: 2px dashed var(--autre); }
+
+/* Filtres de courbes : la légende devient un groupe de cases à cocher (D12). Sans :has() (vieux
+   navigateur), rien n'est caché ni affiché : le graphique reste celui par défaut. */
+.filtres { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filtres legend { padding: 0; margin-bottom: .25rem; font-size: .92rem; font-weight: 600; color: var(--texte); }
+.filtres label { cursor: pointer; }
+.filtres input { margin: 0 .35rem 0 0; vertical-align: middle; accent-color: var(--vert); }
+.graphique-filtrable:has(.filtre-fut:not(:checked)) .graphique :is(.courbe.fut, .point.fut, .point-groupe.fut, .moyenne.fut) { display: none; }
+.graphique-filtrable:has(.filtre-brut:not(:checked)) .graphique .courbe.brut { display: none; }
+.graphique-filtrable:has(.filtre-autre:checked) .graphique .courbe.autre-modele { display: inline; }
 
 /* Tableaux */
 .tableau-defilant { overflow-x: auto; }

@@ -109,6 +109,8 @@ $source = $source === '' ? 'non sourcé' : $source;
                 de chaque année ; les pointillés épais, la moyenne de chaque décennie.</p>
         <?php endif ?>
 
+        <?php // Filtres de courbes (D12) : les cases à cocher cachent ou affichent les séries en CSS (:has), sans JavaScript ?>
+        <div class="graphique-filtrable">
         <?= GraphiqueAnnuel::dessiner(
             $ind['periodes'],
             $ind['unite'],
@@ -116,8 +118,21 @@ $source = $source === '' ? 'non sourcé' : $source;
             'Valeur de l\'indicateur chaque année, en ' . $ind['unite'] . ' : en bleu le passé ' . $annees('reference')
                 . ($corrige ? ' (observations ERA5)' : ' (modèle)') . ', en orange les projections ' . $annees('projection')
                 . ($corrige ? ' (modèle corrigé), en gris pointillé le modèle avant correction.' : ' (modèle).')
+                . ($deuxModeles ? ' Une case à cocher sous le graphique affiche aussi le second modèle corrigé (EC-Earth3P-HR), en tirets violets.' : '')
                 . ' Les valeurs sont détaillées dans les tableaux sous le graphique.'
         ) ?>
+        <?php if ($deuxModeles): ?>
+            <fieldset class="filtres">
+                <legend>Courbes affichées</legend>
+                <ul class="legende">
+                    <li><span class="trait ref"></span>Observé (ERA5)</li>
+                    <li><label><input type="checkbox" class="filtre-fut" checked><span class="trait fut"></span>Projection <?= esc($modele['libelle']) ?> corrigée</label></li>
+                    <li><label><input type="checkbox" class="filtre-brut" checked><span class="trait brut"></span>Projection avant correction</label></li>
+                    <li><label><input type="checkbox" class="filtre-autre"><span class="trait autre-modele"></span>Projection EC-Earth3P-HR corrigée</label></li>
+                    <li><span class="trait moyenne"></span>Moyenne de la décennie</li>
+                </ul>
+            </fieldset>
+        <?php else: ?>
         <ul class="legende">
             <?php if ($corrige): ?>
                 <li><span class="trait ref"></span>Observé (ERA5)</li>
@@ -129,6 +144,8 @@ $source = $source === '' ? 'non sourcé' : $source;
             <?php endif ?>
             <li><span class="trait moyenne"></span>Moyenne de la décennie</li>
         </ul>
+        <?php endif ?>
+        </div>
         <?php if (! $corrige): ?>
             <p class="message alerte">La correction par les observations n'a pas pu être faite : ce sont les valeurs
                 brutes du modèle. Fiez-vous à l'évolution plutôt qu'aux nombres.</p>
