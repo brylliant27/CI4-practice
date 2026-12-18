@@ -2,7 +2,7 @@
 :root {
     --texte: #1d2a22;
     --discret: #5b6b61;
-    --fond: #f4f6f2;
+    --fond: #f7f9f6;
     --carte: #ffffff;
     --bord: #dde3dc;
     --vert: #2f6b3a;
@@ -13,7 +13,9 @@
     --alerte-fond: #fff4e0;
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
-    --rayon: 10px;
+    --rayon: 14px;
+    /* Ombre douce des cartes : deux couches, une nette et proche, une large et très légère */
+    --ombre: 0 1px 2px rgba(29, 42, 34, .06), 0 4px 16px rgba(29, 42, 34, .06);
 }
 
 * { box-sizing: border-box; }
@@ -26,9 +28,10 @@ body {
 }
 
 a { color: var(--vert); }
-h1 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 .6rem; }
-h2 { font-size: 1.25rem; margin: 1.4rem 0 .5rem; }
-h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
+/* Titres : plus grands et plus gras, lettres légèrement resserrées */
+h1 { font-size: 1.85rem; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; margin: 0 0 .6rem; }
+h2 { font-size: 1.3rem; font-weight: 650; letter-spacing: -.01em; margin: 1.4rem 0 .5rem; }
+h3 { font-size: 1.05rem; font-weight: 650; margin: 1.2rem 0 .3rem; }
 .carte > h2:first-child { margin-top: 0; }
 
 .conteneur { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
@@ -40,7 +43,13 @@ h3 { font-size: 1.05rem; margin: 1.2rem 0 .3rem; }
 main:focus { outline: none; }
 
 /* En-tête et pied */
-.entete { background: var(--vert-fonce); color: #fff; }
+.entete { background: var(--vert-fonce); color: #fff; box-shadow: 0 2px 8px rgba(29, 42, 34, .15); }
+/* Sur grand écran, l'en-tête reste en haut pendant le défilement (sur mobile, il prendrait trop de place).
+   scroll-padding-top : un lien vers #contenu ne cache pas le début de la page sous l'en-tête. */
+@media (min-width: 601px) {
+    html { scroll-padding-top: 4.5rem; }
+    .entete { position: sticky; top: 0; z-index: 5; }
+}
 .entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .8rem; padding-bottom: .8rem; }
 .entete a { color: #fff; text-decoration: none; }
 .entete nav { display: flex; flex-wrap: wrap; gap: 1rem; }
@@ -51,12 +60,15 @@ main:focus { outline: none; }
 
 main { padding-top: 1.5rem; }
 
+/* Cartes : une ombre douce remplace le bord gris. Le bord reste, transparent : en mode « contraste
+   élevé » de Windows, les ombres disparaissent mais le bord redevient visible. */
 .carte {
     background: var(--carte);
-    border: 1px solid var(--bord);
+    border: 1px solid transparent;
     border-radius: var(--rayon);
-    padding: 1.2rem 1.4rem;
-    margin-bottom: 1.2rem;
+    box-shadow: var(--ombre);
+    padding: 1.4rem 1.6rem;
+    margin-bottom: 1.4rem;
 }
 .intro { font-size: 1.05rem; }
 .discret { color: var(--discret); font-size: .92rem; }
@@ -171,6 +183,8 @@ summary { cursor: pointer; font-weight: 600; color: var(--vert); }
 .sources dd { margin: .1rem 0 0; }
 
 @media (max-width: 600px) {
+    .carte { padding: 1.1rem 1rem; }
+    h1 { font-size: 1.55rem; }
     .barre-ligne { grid-template-columns: 1fr; gap: .2rem; }
     .barre-valeur { text-align: left; }
     select, input { min-width: 0; width: 100%; }
