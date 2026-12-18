@@ -194,6 +194,7 @@ class ServiceDiagnostic
 
         return null;
     }
+    
 
     /**
      * Met à plat les valeurs année par année de la réponse du module de calcul, au format
