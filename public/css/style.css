@@ -145,6 +145,17 @@ select, input { font: inherit; padding: .5rem .6rem; border: 1px solid #8a958d; 
 .trait.fut { border-color: var(--fut); }
 .trait.brut { border-top: 2px dashed #8a958d; }
 .trait.moyenne { border-top: 3px dotted var(--discret); }
+.trait.autre-modele { border-top: 2px dashed var(--autre); }
+
+/* Filtres de courbes : la légende devient un groupe de cases à cocher (D12). Sans :has() (vieux
+   navigateur), rien n'est caché ni affiché : le graphique reste celui par défaut. */
+.filtres { border: 0; margin: 0; padding: 0; min-width: 0; }
+.filtres legend { padding: 0; margin-bottom: .25rem; font-size: .92rem; font-weight: 600; color: var(--texte); }
+.filtres label { cursor: pointer; }
+.filtres input { margin: 0 .35rem 0 0; vertical-align: middle; accent-color: var(--vert); }
+.graphique-filtrable:has(.filtre-fut:not(:checked)) .graphique :is(.courbe.fut, .point.fut, .point-groupe.fut, .moyenne.fut) { display: none; }
+.graphique-filtrable:has(.filtre-brut:not(:checked)) .graphique .courbe.brut { display: none; }
+.graphique-filtrable:has(.filtre-autre:checked) .graphique .courbe.autre-modele { display: inline; }
 
 /* Tableaux */
 .tableau-defilant { overflow-x: auto; }
