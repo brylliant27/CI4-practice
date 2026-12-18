@@ -26,9 +26,11 @@ $annees = static function (string $type) use ($ind): string {
 
 // Nom lisible de la source d'une période (champ « source » de resultats : un code de dim_modele)
 $nomsSources = [
-    ClimateApi::MODELE_OBSERVATIONS   => 'Observations (ERA5)',
-    ServiceDiagnostic::MODELE_CORRIGE => $modele['libelle'] . ' corrigé',
-    ClimateApi::MODELE_DEFAUT         => $modele['libelle'] . ' (brut)',
+    ClimateApi::MODELE_OBSERVATIONS          => 'Observations (ERA5)',
+    ServiceDiagnostic::MODELE_CORRIGE        => $modele['libelle'] . ' corrigé',
+    ClimateApi::MODELE_DEFAUT                => $modele['libelle'] . ' (brut)',
+    ServiceDiagnostic::MODELE_SECOND_CORRIGE => 'EC-Earth3P-HR corrigé',
+    ClimateApi::MODELE_SECOND                => 'EC-Earth3P-HR (brut)',
 ];
 
 // Écart signé : « +1,3 », « -0,5 », ou « — » s'il n'y en a pas
@@ -135,6 +137,10 @@ $source = $source === '' ? 'non sourcé' : $source;
         <?php endif ?>
 
         <h3>Moyenne par décennie</h3>
+        <?php
+        // Colonne « fourchette » seulement si au moins une projection a ses deux modèles (D12)
+        $avecFourchette = array_filter($projections, static fn (array $p) => Indicateurs::fourchette($p['ensemble'] ?? null, $ind['unite']) !== null) !== [];
+        ?>
         <?php // tabindex="0" : sur petit écran, le tableau défile aussi au clavier (flèches gauche et droite) ?>
         <div class="tableau-defilant" tabindex="0" role="region" aria-label="Moyenne par décennie">
             <table>
@@ -145,6 +151,7 @@ $source = $source === '' ? 'non sourcé' : $source;
                         <th scope="col">Moyenne</th>
                         <th scope="col">Écart à <?= $annees('reference') ?></th>
                         <?php if ($corrige): ?><th scope="col">Avant correction</th><?php endif ?>
+                        <?php if ($avecFourchette): ?><th scope="col">Fourchette des 2 modèles</th><?php endif ?>
                     </tr>
                 </thead>
                 <tbody>
@@ -156,6 +163,9 @@ $source = $source === '' ? 'non sourcé' : $source;
                             <td class="nombre"><?= $p['type'] === 'reference' ? 'référence' : $signe($p['evolution'] ?? null) ?></td>
                             <?php if ($corrige): ?>
                                 <td class="nombre"><?= isset($p['brut']) ? fr_nombre($p['brut']['moyenne']) . ' ' . esc($ind['unite']) : '—' ?></td>
+                            <?php endif ?>
+                            <?php if ($avecFourchette): ?>
+                                <td class="nombre"><?= esc(Indicateurs::fourchette($p['ensemble'] ?? null, $ind['unite']) ?? '—') ?></td>
                             <?php endif ?>
                         </tr>
                     <?php endforeach ?>
