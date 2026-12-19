@@ -1,6 +1,6 @@
 # Décisions techniques — équipe 04
 
-*Mise à jour : 18 décembre 2026. Chaque décision est proposée par un pôle et **doit être validée par l'équipe** (cocher la case une fois validée). Une décision remplacée reste dans le fichier, barrée dans son titre, avec la raison du changement.*
+*Mise à jour : 19 décembre 2026. Chaque décision est proposée par un pôle et **doit être validée par l'équipe** (cocher la case une fois validée). Une décision remplacée reste dans le fichier, barrée dans son titre, avec la raison du changement.*
 
 ## D1 — Pile technique : application PHP, module de calcul Python du pôle DATA
 
@@ -229,4 +229,27 @@ Le calcul est fait en Python (`calcul/correction.py`, fonction `corriger_modeles
 
 La page par défaut reste donc celle de MRI corrigé, comme le verdict et le tableau. Le filtre est fait en CSS, sans JavaScript (voir D9).
 
-**Pas fait** (pas de sprint 3) : l'ensemble (moyenne des deux modèles) à la place de MRI corrigé dans les champs principaux, et une bande min-max sur le graphique.
+**Remplacé le 19/12 : un encadré « Incertitude » à la place de la phrase sous le verdict.** La phrase « Avec un second modèle… » passait inaperçue. Sous le verdict, la page montre maintenant :
+- trois **chiffres clés** : passé, projection de MRI corrigé, évolution (les nombres du verdict et du tableau, sans nouveau calcul) ;
+- un encadré **« Incertitude : deux modèles, deux résultats »** : la fourchette en une phrase (`Indicateurs::fourchette()`), puis un **schéma** sur deux lignes à la même échelle : en haut la moyenne du passé, en bas la moyenne de chaque modèle corrigé (`modeles[].moyenne` de la dernière projection), reliées par une bande, la fourchette. Un pointillé descend du passé : on voit si l'évolution annoncée est plus grande que l'écart entre les modèles ;
+- une légende et la phrase « plus la bande est large, moins les modèles sont d'accord ; ce n'est pas un intervalle de probabilité ».
+
+Le schéma est un SVG écrit en PHP (`App\Libraries\EchelleFourchette`, comme le graphique, D9), testé par `tests/unit/EchelleFourchetteTest.php`. Il n'apparaît qu'avec deux modèles ; avec un seul, la mention « second modèle indisponible » reste.
+
+**Pas fait** (pas de sprint 3) : l'ensemble (moyenne des deux modèles) à la place de MRI corrigé dans les champs principaux, et une bande min-max sur le graphique année par année.
+
+## D13 — Design de l'application : sobre, sans dépendance
+
+- [ ] validée par l'équipe
+
+**Décision** : une seule feuille de style écrite à la main (`public/css/style.css`), sans framework CSS ni police téléchargée. Le 19/12, le design du 18/12 (ombres douces, onglets en pilules, encadrés à barre colorée, émoji dans le logo) a été remplacé par un design plus sobre :
+- fond gris-vert très clair, cartes blanches à bord fin, sans ombre ;
+- grand titre, nom du site et verdict en **serif**, avec les polices déjà installées sur l'ordinateur (Charter, Sitka, Cambria, Georgia : variable `--police-titres`) ; texte et sous-titres en sans serif système ;
+- logo : un disque mi-bleu, mi-orange, les couleurs du passé et de l'horizon 2050 dans les données ;
+- onglets soulignés, chiffres clés en grand, encadré d'incertitude orange clair (voir D12), tableaux à filets fins ;
+- lignes de texte limitées à 68 caractères.
+
+**Pourquoi** :
+- **aucune police externe** (Google Fonts, par exemple) : pas de dépendance, et aucune adresse IP de visiteur envoyée à un tiers, donc rien à ajouter à la page « Données personnelles » (RGPD) ;
+- les couleurs des données (bleu pour le passé, orange pour 2050, violet pour EC-Earth) sont les mêmes partout : graphique, chiffres clés, schéma de la fourchette, logo ;
+- l'accessibilité de D11 est conservée : contrastes vérifiés, contour de focus orange visible partout, bords visibles en mode « contraste élevé » de Windows, animations coupées si le système le demande.
