@@ -13,12 +13,10 @@
     --alerte-fond: #fff4e0;
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
-    --rayon: 14px;
+    --rayon: 6px;
     /* Titres en serif, avec les polices déjà installées sur l'ordinateur (aucune police téléchargée) :
        Charter sur macOS, Sitka puis Cambria sur Windows, Georgia en dernier recours */
     --police-titres: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-    /* Ombre douce des cartes : deux couches, une nette et proche, une large et très légère */
-    --ombre: 0 1px 2px rgba(29, 42, 34, .06), 0 4px 16px rgba(29, 42, 34, .06);
 }
 
 * { box-sizing: border-box; }
@@ -67,17 +65,15 @@ main:focus { outline: none; }
 .pied { margin-top: 3rem; padding: 1.5rem 0 2.5rem; color: var(--discret); font-size: .875rem; background: var(--carte); border-top: 1px solid var(--bord); }
 .pied p { margin: .25rem 0; }
 
-main { padding-top: 1.5rem; }
+main { padding-top: 2rem; }
 
-/* Cartes : une ombre douce remplace le bord gris. Le bord reste, transparent : en mode « contraste
-   élevé » de Windows, les ombres disparaissent mais le bord redevient visible. */
+/* Cartes : fond blanc et bord gris fin, sans ombre. Le bord reste visible en mode « contraste élevé » de Windows. */
 .carte {
     background: var(--carte);
-    border: 1px solid transparent;
+    border: 1px solid var(--bord);
     border-radius: var(--rayon);
-    box-shadow: var(--ombre);
-    padding: 1.4rem 1.6rem;
-    margin-bottom: 1.4rem;
+    padding: 1.5rem 1.75rem;
+    margin-bottom: 1.5rem;
 }
 .intro { font-size: 1.05rem; }
 .discret { color: var(--discret); font-size: .92rem; }
