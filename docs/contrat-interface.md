@@ -216,7 +216,8 @@ La page `/diagnostic?commune=…&culture=…&indicateur=…` affiche **un seul i
 |---|---|
 | Graphique année par année | `periodes[].annees` (couleur selon `type`), `periodes[].brut.annees` (projection avant correction), `periodes[].moyenne` (trait de la décennie), `periodes[].modeles[].annees` des modèles autres que celui affiché (courbe EC-Earth, cachée par défaut) |
 | Phrase d'évolution | moyenne de **toutes** les valeurs `annees` des périodes `reference`, comparée à la `moyenne` de la dernière projection |
-| Fourchette sous la phrase d'évolution | `ensemble` (`min`, `max`, `nb_modeles`) de la dernière projection ; `modeles_absents` pour signaler un second modèle indisponible |
+| Chiffres clés sous la phrase d'évolution | moyenne des périodes `reference` (comme la phrase), `moyenne` et `evolution` de la dernière projection |
+| Encadré « Incertitude » (phrase et schéma de la fourchette) | `ensemble` (`min`, `max`, `nb_modeles`) et `modeles[].moyenne` de la dernière projection ; `modeles_absents` pour signaler un second modèle indisponible |
 | Tableau par décennie | `source`, `moyenne`, `evolution`, `brut.moyenne`, et `ensemble` (`min`, `max`, `nb_modeles`) des projections |
 | Tableau année par année | `annees` et `brut.annees` de chaque période |
 | Encadré « Comment lire ces valeurs ? » | `corrige`, `delta` (`mri`, `era5`, `valeur`) et `nb_modeles` |
@@ -224,7 +225,7 @@ La page `/diagnostic?commune=…&culture=…&indicateur=…` affiche **un seul i
 
 La présentation (seuils de la culture, règle de calcul, note) vient toujours de la clé `indicateurs` (`ServiceDiagnostic::assembler()`). Si `corrige` vaut `false`, la page affiche les valeurs MRI brutes avec un avertissement.
 
-Depuis le 18/12 (D12), la page affiche la **fourchette** des deux modèles corrigés (`ensemble.min` à `ensemble.max`) sous la phrase d'évolution et dans le tableau par décennie, seulement si `nb_modeles` vaut au moins 2 (`Indicateurs::fourchette()`). La phrase d'évolution, le tableau et le graphique par défaut restent ceux de MRI corrigé (champs principaux). Le graphique dessine aussi la courbe d'EC-Earth corrigé (`modeles[].annees`), affichée seulement si on coche sa case (D12). La page n'utilise ni `ensemble.moyenne` ni `ensemble.annees`.
+Depuis le 18/12 (D12), la page affiche la **fourchette** des deux modèles corrigés (`ensemble.min` à `ensemble.max`) dans un encadré « Incertitude » sous la phrase d'évolution (avec un schéma depuis le 19/12) et dans le tableau par décennie, seulement si `nb_modeles` vaut au moins 2 (`Indicateurs::fourchette()`). La phrase d'évolution, le tableau et le graphique par défaut restent ceux de MRI corrigé (champs principaux). Le graphique dessine aussi la courbe d'EC-Earth corrigé (`modeles[].annees`), affichée seulement si on coche sa case (D12). La page n'utilise ni `ensemble.moyenne` ni `ensemble.annees`.
 
 ### Stockage
 

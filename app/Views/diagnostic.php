@@ -1,6 +1,7 @@
 <?php
 
 use App\Libraries\ClimateApi;
+use App\Libraries\EchelleFourchette;
 use App\Libraries\GraphiqueAnnuel;
 use App\Libraries\Indicateurs;
 use App\Libraries\ServiceDiagnostic;
@@ -80,19 +81,56 @@ $source = $source === '' ? 'non sourcé' : $source;
             <?= $affichage['message'] !== null ? esc($affichage['message']) : '' ?></p>
     <?php else: ?>
         <?php
-        $projections = array_values(array_filter($ind['periodes'], static fn (array $p) => $p['type'] === 'projection'));
-        $horizon     = $projections === [] ? null : $projections[count($projections) - 1];
+        $projections   = array_values(array_filter($ind['periodes'], static fn (array $p) => $p['type'] === 'projection'));
+        $horizon       = $projections === [] ? null : $projections[count($projections) - 1];
+        $passe         = Indicateurs::moyenneDesAnnees($ind['periodes'], 'reference');
+        $anneesHorizon = $horizon === null ? '' : $horizon['annee_debut'] . '-' . $horizon['annee_fin'];
         ?>
-        <p class="verdict"><?= esc(Indicateurs::evolution($code, Indicateurs::moyenneDesAnnees($ind['periodes'], 'reference'), $horizon['moyenne'] ?? null, $ind['unite'])) ?></p>
+        <p class="verdict"><?= esc(Indicateurs::evolution($code, $passe, $horizon['moyenne'] ?? null, $ind['unite'])) ?></p>
+
+        <?php // Chiffres clés : les nombres du verdict, en grand (aucun nouveau calcul) ?>
+        <?php if ($horizon !== null): ?>
+            <dl class="chiffres">
+                <div class="chiffre ref">
+                    <dt><?= $corrige ? 'Passé observé' : 'Passé simulé' ?> · <?= $annees('reference') ?></dt>
+                    <dd><?= fr_nombre($passe) ?> <span class="unite"><?= esc($ind['unite']) ?></span></dd>
+                </div>
+                <div class="chiffre fut">
+                    <dt>Projection · <?= $anneesHorizon ?></dt>
+                    <dd><?= fr_nombre($horizon['moyenne']) ?> <span class="unite"><?= esc($ind['unite']) ?></span></dd>
+                </div>
+                <div class="chiffre">
+                    <dt>Évolution</dt>
+                    <dd><?= $signe($horizon['evolution'] ?? null) ?> <span class="unite"><?= esc($ind['unite']) ?></span></dd>
+                </div>
+            </dl>
+        <?php endif ?>
 
         <?php
-        // Incertitude (D12) : le verdict reste celui de MRI corrigé ; on ajoute l'écart entre les deux
+        // Incertitude (D12) : le verdict reste celui de MRI corrigé ; on montre à côté l'écart entre les deux
         // modèles corrigés pour la dernière projection. Ce n'est pas un intervalle de confiance.
-        $fourchette = Indicateurs::fourchette($horizon['ensemble'] ?? null, $ind['unite']);
+        $fourchette    = Indicateurs::fourchette($horizon['ensemble'] ?? null, $ind['unite']);
+        $pointsModeles = [
+            ['libelle' => $modele['libelle'] . ' corrigé', 'valeur' => $horizon['modeles'][ClimateApi::MODELE_DEFAUT]['moyenne'] ?? null, 'classe' => 'fut'],
+            ['libelle' => 'EC-Earth3P-HR corrigé', 'valeur' => $horizon['modeles'][ClimateApi::MODELE_SECOND]['moyenne'] ?? null, 'classe' => 'autre'],
+        ];
         ?>
         <?php if ($fourchette !== null): ?>
-            <p>Avec un second modèle (EC-Earth3P-HR), <?= $horizon['annee_debut'] ?>-<?= $horizon['annee_fin'] ?> :
-                <strong><?= esc($fourchette) ?></strong>. C'est l'écart entre deux modèles, pas une certitude.</p>
+            <section class="incertitude" aria-labelledby="titre-incertitude">
+                <h3 id="titre-incertitude">Incertitude : deux modèles, deux résultats</h3>
+                <p class="incertitude-resume">En <?= $anneesHorizon ?>, selon les deux modèles corrigés :
+                    <strong><?= esc($fourchette) ?></strong>.</p>
+                <?= EchelleFourchette::dessiner($passe, $annees('reference'), $anneesHorizon, $pointsModeles, $ind['unite']) ?>
+                <ul class="legende">
+                    <li><span class="pastille ronde ref"></span><?= $corrige ? 'Passé observé (ERA5)' : 'Passé simulé' ?></li>
+                    <li><span class="pastille ronde fut"></span><?= esc($modele['libelle']) ?> corrigé (valeurs de la page)</li>
+                    <li><span class="pastille ronde autre"></span>EC-Earth3P-HR corrigé</li>
+                    <li><span class="pastille plage"></span>Fourchette : l'écart entre les modèles</li>
+                </ul>
+                <p class="discret">Les deux modèles suivent le même scénario d'émissions, mais ne simulent pas exactement
+                    le même climat. Plus la bande est large, moins ils sont d'accord. Ce n'est pas un intervalle de
+                    probabilité : la valeur réelle peut en sortir.</p>
+            </section>
         <?php elseif ($corrige && in_array(ClimateApi::MODELE_SECOND, $ind['modeles_absents'] ?? [], true)): ?>
             <p class="discret">Second modèle indisponible pour ce diagnostic : une seule projection est affichée.</p>
         <?php endif ?>
