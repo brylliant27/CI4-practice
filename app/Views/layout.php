@@ -15,7 +15,7 @@
 
     <header class="entete">
         <div class="conteneur entete-interieur">
-            <a class="marque" href="<?= site_url('/') ?>"><span aria-hidden="true">🌱</span> Climat &amp; Cultures</a>
+            <a class="marque" href="<?= site_url('/') ?>">Climat &amp; Cultures</a>
             <nav aria-label="Navigation principale">
                 <a href="<?= site_url('/') ?>">Diagnostic</a>
                 <a href="<?= site_url('a-propos') ?>">À propos</a>

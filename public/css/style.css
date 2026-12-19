@@ -42,8 +42,8 @@ h3 { font-size: 1.05rem; font-weight: 650; margin: 1.2rem 0 .3rem; }
 /* <main> reçoit le focus du lien d'évitement (tabindex="-1") : pas de contour autour de toute la page */
 main:focus { outline: none; }
 
-/* En-tête et pied */
-.entete { background: var(--vert-fonce); color: #fff; box-shadow: 0 2px 8px rgba(29, 42, 34, .15); }
+/* En-tête et pied : fond blanc, séparés de la page par un simple filet */
+.entete { background: var(--carte); color: var(--texte); border-bottom: 1px solid var(--bord); }
 /* Sur grand écran, l'en-tête reste en haut pendant le défilement (sur mobile, il prendrait trop de place).
    scroll-padding-top : un lien vers #contenu ne cache pas le début de la page sous l'en-tête. */
 @media (min-width: 601px) {
@@ -51,11 +51,13 @@ main:focus { outline: none; }
     .entete { position: sticky; top: 0; z-index: 5; }
 }
 .entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .8rem; padding-bottom: .8rem; }
-.entete a { color: #fff; text-decoration: none; }
-.entete nav { display: flex; flex-wrap: wrap; gap: 1rem; }
-.entete nav a:hover, .entete nav a:focus { text-decoration: underline; }
-.marque { font-weight: 700; font-size: 1.15rem; }
-.pied { margin-top: 2rem; padding: 1rem 0 2rem; color: var(--discret); font-size: .9rem; border-top: 1px solid var(--bord); }
+.entete a { text-decoration: none; }
+.entete .marque { color: var(--vert-fonce); font-weight: 700; font-size: 1.1rem; letter-spacing: -.01em; }
+/* Liens de navigation en gris, verts et soulignés au survol */
+.entete nav { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: .95rem; }
+.entete nav a { color: var(--discret); }
+.entete nav a:hover, .entete nav a:focus { color: var(--vert); text-decoration: underline; text-underline-offset: .25em; }
+.pied { margin-top: 3rem; padding: 1.5rem 0 2.5rem; color: var(--discret); font-size: .875rem; background: var(--carte); border-top: 1px solid var(--bord); }
 .pied p { margin: .25rem 0; }
 
 main { padding-top: 1.5rem; }
@@ -98,8 +100,6 @@ main { padding-top: 1.5rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
 .actions form { margin: 0; }
 :focus-visible { outline: 3px solid var(--fut); outline-offset: 2px; }
-/* Sur le vert foncé de l'en-tête, l'orange ne donne que 2,1:1 : contour blanc (9,5:1) */
-.entete :focus-visible { outline-color: #fff; }
 
 /* Messages */
 .message { padding: .75rem 1rem; border-radius: 10px; border-left: 4px solid; }
