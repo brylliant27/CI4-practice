@@ -26,7 +26,7 @@ $annees = static function (string $type) use ($horizons): string {
     </p>
 <?php endif ?>
 
-<section class="carte">
+<section class="carte accueil">
     <h1>Cette culture restera-t-elle adaptée au climat de ma commune ?</h1>
     <p class="intro">
         Choisissez une commune, une culture et un indicateur. L'application compare le climat observé de

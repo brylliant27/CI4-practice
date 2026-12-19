@@ -2,9 +2,9 @@
 :root {
     --texte: #1d2a22;
     --discret: #5b6b61;
-    --fond: #f7f9f6;
+    --fond: #f3f5f1;
     --carte: #ffffff;
-    --bord: #dde3dc;
+    --bord: #e0e5de;
     --vert: #2f6b3a;
     --vert-fonce: #224f2b;
     --ref: #1f5fa8;   /* période de référence */
@@ -13,7 +13,10 @@
     --alerte-fond: #fff4e0;
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
-    --rayon: 6px;
+    --rayon: 10px;       /* cartes et encadrés */
+    --rayon-petit: 6px;  /* champs, boutons, liens de navigation */
+    --fut-fond: #fbf2eb; /* fond de l'encadré d'incertitude (orange très clair, couleur de l'horizon) */
+    --fut-bord: #efd2bd;
     /* Titres en serif, avec les polices déjà installées sur l'ordinateur (aucune police téléchargée) :
        Charter sur macOS, Sitka puis Cambria sur Windows, Georgia en dernier recours */
     --police-titres: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
@@ -29,17 +32,19 @@ body {
 }
 
 a { color: var(--vert); }
-/* Titres en serif : ils se distinguent du texte par la police, pas seulement par la graisse */
-h1, h2, h3 { font-family: var(--police-titres); font-weight: 700; line-height: 1.25; }
-h1 { font-size: 2rem; margin: 0 0 .7rem; }
-h2 { font-size: 1.4rem; margin: 1.6rem 0 .5rem; }
-h3 { font-size: 1.1rem; margin: 1.3rem 0 .3rem; }
+/* Grand titre en serif (comme le nom du site et le verdict) ; sous-titres en sans serif, gras et resserrés */
+/* lining-nums : chiffres de même hauteur (certaines serif font descendre le 3, le 5, le 9 sous la ligne) */
+h1, h2, h3 { font-weight: 700; line-height: 1.25; font-variant-numeric: lining-nums; }
+h1 { font-family: var(--police-titres); font-size: 2.25rem; letter-spacing: -.01em; margin: 0 0 .7rem; }
+h2 { font-size: 1.3rem; letter-spacing: -.015em; margin: 1.6rem 0 .5rem; }
+h3 { font-size: 1.05rem; letter-spacing: -.01em; margin: 1.3rem 0 .4rem; }
 /* Texte courant : 68 caractères par ligne au plus, au-delà l'œil a du mal à retrouver la ligne suivante.
    Les encadrés (messages, verdict) gardent toute la largeur. */
 p:not([class]), p.intro, p.discret, main li, main dd { max-width: 68ch; }
 .carte > h2:first-child { margin-top: 0; }
 
-.conteneur { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
+/* Marges sur les côtés seulement : « padding: 0 1rem » effaçait aussi la marge du haut de <main> */
+.conteneur { max-width: 960px; margin: 0 auto; padding-left: 1rem; padding-right: 1rem; }
 
 /* Lien d'évitement : hors de l'écran, il revient en haut à gauche quand il reçoit le focus */
 .evitement { position: absolute; left: -100vw; top: 0; z-index: 10; padding: .6rem 1rem; background: var(--carte); color: var(--vert-fonce); font-weight: 600; }
@@ -55,13 +60,17 @@ main:focus { outline: none; }
     html { scroll-padding-top: 4.5rem; }
     .entete { position: sticky; top: 0; z-index: 5; }
 }
-.entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .8rem; padding-bottom: .8rem; }
+.entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .75rem; padding-bottom: .75rem; }
 .entete a { text-decoration: none; }
-.entete .marque { color: var(--vert-fonce); font-family: var(--police-titres); font-weight: 700; font-size: 1.2rem; }
-/* Liens de navigation en gris, verts et soulignés au survol */
-.entete nav { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: .95rem; }
-.entete nav a { color: var(--discret); }
-.entete nav a:hover, .entete nav a:focus { color: var(--vert); text-decoration: underline; text-underline-offset: .25em; }
+.entete .marque { display: inline-flex; align-items: center; gap: .55rem; color: var(--vert-fonce); font-family: var(--police-titres); font-weight: 700; font-size: 1.2rem; }
+/* Logo : un disque mi-bleu (le passé) mi-orange (l'horizon 2050), les deux couleurs des données */
+.logo { width: 1.5rem; height: 1.5rem; flex: none; }
+.logo-passe { fill: var(--ref); }
+.logo-futur { fill: var(--fut); }
+/* Liens de navigation en gris ; au survol, fond gris clair et texte foncé */
+.entete nav { display: flex; flex-wrap: wrap; gap: .25rem; font-size: .95rem; }
+.entete nav a { color: var(--discret); padding: .35rem .7rem; border-radius: var(--rayon-petit); transition: background-color .15s, color .15s; }
+.entete nav a:hover, .entete nav a:focus { color: var(--texte); background: var(--fond); }
 .pied { margin-top: 3rem; padding: 1.5rem 0 2.5rem; color: var(--discret); font-size: .875rem; background: var(--carte); border-top: 1px solid var(--bord); }
 .pied p { margin: .25rem 0; }
 
@@ -72,49 +81,93 @@ main { padding-top: 2rem; }
     background: var(--carte);
     border: 1px solid var(--bord);
     border-radius: var(--rayon);
-    padding: 1.5rem 1.75rem;
+    padding: 1.75rem 2rem;
     margin-bottom: 1.5rem;
 }
 .intro { font-size: 1.05rem; }
+
+/* Accueil : la première carte sert d'introduction, avec un grand titre et le formulaire dans un panneau */
+.accueil { padding: 2.5rem 2.25rem 2rem; }
+.accueil h1 { font-size: 2.6rem; line-height: 1.15; max-width: 22ch; }
+.accueil .intro { font-size: 1.1rem; color: var(--discret); }
 .discret { color: var(--discret); font-size: .92rem; }
 
 /* Formulaires et boutons */
-.formulaire { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-end; margin: 1rem 0 .5rem; }
-.formulaire label { display: flex; flex-direction: column; gap: .3rem; font-weight: 600; font-size: .95rem; }
+/* Formulaire en grille : les champs se partagent la largeur et passent les uns sous les autres sur petit écran */
+.formulaire {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; align-items: end;
+    margin: 1.5rem 0 .75rem; padding: 1.25rem; background: var(--fond); border: 1px solid var(--bord); border-radius: var(--rayon);
+}
+.formulaire label { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; font-size: .9rem; }
+/* Le sélecteur plus précis (label) l'emporte sur la largeur minimale des champs, définie plus bas */
+.formulaire label :is(select, input) { width: 100%; min-width: 0; }
 /* Bord des champs : #8a958d donne 3,1:1 sur blanc (minimum WCAG 3:1 pour le contour d'un champ) */
 /* Champs de saisie seulement : les cases à cocher des filtres du graphique gardent leur taille normale */
 :is(select, input):not([type="checkbox"], [type="radio"]) {
-    font: inherit; padding: .55rem .75rem; border: 1px solid #8a958d; border-radius: var(--rayon); min-width: 14rem; background: #fff;
+    font: inherit; padding: .55rem .75rem; border: 1px solid #8a958d; border-radius: var(--rayon-petit); min-width: 14rem; background: #fff;
 }
 /* Au focus : le bord du champ passe au vert, en plus du contour orange commun à tous les éléments */
 :is(select, input):not([type="checkbox"], [type="radio"]):focus-visible { border-color: var(--vert); }
 .bouton {
     display: inline-block; font: inherit; font-weight: 600; cursor: pointer;
-    padding: .55rem 1.1rem; border-radius: var(--rayon); border: 1px solid var(--vert);
-    background: var(--vert); color: #fff; text-decoration: none;
-    transition: background-color .15s;
+    padding: .6rem 1.2rem; border-radius: var(--rayon-petit); border: 1px solid var(--vert);
+    background: var(--vert); color: #fff; text-decoration: none; text-align: center;
+    transition: background-color .15s, border-color .15s;
 }
 /* Au survol : le bouton fonce, sans ombre ni déplacement */
 .bouton:hover, .bouton:focus { background: var(--vert-fonce); border-color: var(--vert-fonce); }
-.bouton.secondaire { background: #fff; color: var(--vert); }
-.bouton.secondaire:hover, .bouton.secondaire:focus { background: var(--succes-fond); }
+/* Bouton secondaire : blanc à bord gris, pour les actions moins importantes */
+.bouton.secondaire { background: #fff; color: var(--texte); border-color: #c3ccc2; }
+.bouton.secondaire:hover, .bouton.secondaire:focus { background: var(--fond); border-color: #8a958d; }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
 .actions form { margin: 0; }
 :focus-visible { outline: 3px solid var(--fut); outline-offset: 2px; }
 
 /* Messages et encadré « Comment lire » : fond teinté et bord fin de la même couleur, sans barre à gauche */
-.message { padding: .75rem 1rem; border-radius: var(--rayon); border: 1px solid; }
+.message { padding: .75rem 1rem; border-radius: var(--rayon-petit); border: 1px solid; }
 .message.alerte { background: var(--alerte-fond); border-color: var(--alerte-bord); }
 .message.succes { background: var(--succes-fond); border-color: var(--vert); }
 .avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); }
 .etiquette { display: inline-block; background: #eef3ee; border: 1px solid var(--bord); border-radius: 4px; padding: .1rem .55rem; font-size: .92rem; }
 /* Verdict : la phrase-réponse du diagnostic, mise en valeur par la typographie (serif, grande, vert foncé) */
-.verdict { font-family: var(--police-titres); font-size: 1.4rem; font-weight: 700; line-height: 1.35; color: var(--vert-fonce); max-width: 40ch; margin: .6rem 0 1rem; }
+.verdict { font-family: var(--police-titres); font-size: 1.6rem; font-weight: 700; line-height: 1.3; color: var(--vert-fonce); max-width: 36ch; margin: .4rem 0 1.25rem; font-variant-numeric: lining-nums; }
+
+/* Chiffres clés sous le verdict : passé, projection, évolution, en grand */
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .75rem; margin: 0 0 1.5rem; }
+.chiffre { padding: .9rem 1.1rem; background: var(--fond); border: 1px solid var(--bord); border-radius: var(--rayon); }
+.chiffre dt { display: flex; align-items: center; gap: .45rem; color: var(--discret); font-size: .85rem; font-weight: 600; }
+/* Point de couleur devant le libellé : bleu pour le passé, orange pour la projection (comme le graphique) */
+.chiffre.ref dt::before, .chiffre.fut dt::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; flex: none; }
+.chiffre.ref dt::before { background: var(--ref); }
+.chiffre.fut dt::before { background: var(--fut); }
+.chiffre dd { margin: .25rem 0 0; font-size: 1.8rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.chiffre .unite { font-size: .9rem; font-weight: 500; letter-spacing: 0; color: var(--discret); }
+
+/* Incertitude (D12) : encadré à part, orange très clair, avec le schéma de la fourchette (App\Libraries\EchelleFourchette) */
+.incertitude { margin: 0 0 1.5rem; padding: 1.25rem 1.5rem; background: var(--fut-fond); border: 1px solid var(--fut-bord); border-radius: var(--rayon); }
+.incertitude h3 { margin-top: 0; }
+.incertitude-resume { font-size: 1.1rem; margin: 0 0 .5rem; }
+.incertitude .legende { margin-bottom: .5rem; }
+.incertitude .discret { margin-bottom: 0; }
+.echelle { display: block; width: 100%; max-width: 720px; height: auto; margin: .25rem 0 .75rem; font-size: 13px; }
+.echelle .piste { stroke: #e3d6cc; stroke-width: 2; stroke-linecap: round; }
+.echelle .nom-ligne { fill: var(--discret); font-size: 12px; font-weight: 600; }
+.echelle .repere { stroke: var(--ref); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.echelle .plage { fill: var(--fut); fill-opacity: .2; stroke: var(--fut); stroke-opacity: .55; }
+.echelle .point-passe { fill: var(--ref); }
+.echelle .point-modele.fut { fill: var(--fut); }
+.echelle .point-modele.autre { fill: var(--autre); }
+.echelle :is(.point-passe, .point-modele) { stroke: #fff; stroke-width: 2; }
+.echelle .valeur { fill: var(--texte); font-weight: 700; }
 
 /* Légende des périodes */
 .pastille { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .3rem 0 .15rem; vertical-align: -1px; }
 .pastille.ref, .barre.ref { background: var(--ref); }
 .pastille.fut, .barre.fut { background: var(--fut); }
+.pastille.autre { background: var(--autre); }
+.pastille.ronde { border-radius: 50%; }
+/* La fourchette dans la légende : une petite bande, comme sur le schéma */
+.pastille.plage { width: 1.4rem; border-radius: 999px; background: rgba(194, 87, 26, .2); border: 1px solid rgba(194, 87, 26, .55); }
 
 /* Barres des moyennes */
 .barres { display: grid; gap: .6rem; margin: 1rem 0; }
@@ -202,12 +255,19 @@ td.nombre { font-variant-numeric: tabular-nums; white-space: nowrap; }
 details { margin-top: 1rem; }
 summary { cursor: pointer; font-weight: 600; color: var(--vert); }
 
-.sources dt { font-weight: 700; margin-top: .6rem; }
-.sources dd { margin: .1rem 0 0; }
+/* Sources : sur grand écran, le nom à gauche et le détail à droite */
+.sources { display: grid; grid-template-columns: minmax(10rem, 14rem) 1fr; gap: .9rem 1.5rem; margin: 1rem 0 0; }
+.sources dt { font-weight: 700; }
+.sources dd { margin: 0; }
 
 @media (max-width: 600px) {
-    .carte { padding: 1.1rem 1rem; }
-    h1 { font-size: 1.55rem; }
+    .carte, .accueil { padding: 1.25rem 1rem; }
+    h1, .accueil h1 { font-size: 1.7rem; }
+    .verdict { font-size: 1.3rem; }
+    .chiffre dd { font-size: 1.5rem; }
+    .incertitude { padding: 1rem; }
+    .sources { grid-template-columns: 1fr; gap: .2rem; }
+    .sources dd { margin-bottom: .6rem; }
     .barre-ligne { grid-template-columns: 1fr; gap: .2rem; }
     .barre-valeur { text-align: left; }
     :is(select, input):not([type="checkbox"], [type="radio"]) { min-width: 0; width: 100%; }
