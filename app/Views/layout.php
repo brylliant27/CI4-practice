@@ -18,6 +18,7 @@
             <a class="marque" href="<?= site_url('/') ?>"><span aria-hidden="true">🌱</span> Climat &amp; Cultures</a>
             <nav aria-label="Navigation principale">
                 <a href="<?= site_url('/') ?>">Diagnostic</a>
+                <a href="<?= site_url('zones') ?>">Zones de culture</a>
                 <a href="<?= site_url('a-propos') ?>">À propos</a>
                 <a href="<?= site_url('donnees-personnelles') ?>">Données personnelles</a>
             </nav>

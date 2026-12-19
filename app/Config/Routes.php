@@ -7,6 +7,7 @@ use CodeIgniter\Router\RouteCollection;
 // Parcours utilisateur
 $routes->get('/', 'Accueil::index');
 $routes->get('diagnostic', 'Diagnostic::index');
+$routes->get('zones', 'Zones::index');
 
 // Droits RGPD du visiteur
 $routes->get('mes-donnees/telecharger', 'MesDonnees::telecharger');
