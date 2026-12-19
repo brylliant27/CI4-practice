@@ -84,34 +84,32 @@ main { padding-top: 2rem; }
 /* Bord des champs : #8a958d donne 3,1:1 sur blanc (minimum WCAG 3:1 pour le contour d'un champ) */
 /* Champs de saisie seulement : les cases à cocher des filtres du graphique gardent leur taille normale */
 :is(select, input):not([type="checkbox"], [type="radio"]) {
-    font: inherit; padding: .6rem .75rem; border: 1px solid #8a958d; border-radius: 8px; min-width: 14rem; background: #fff;
-    transition: border-color .15s, box-shadow .15s;
+    font: inherit; padding: .55rem .75rem; border: 1px solid #8a958d; border-radius: var(--rayon); min-width: 14rem; background: #fff;
 }
-/* Au focus : halo vert autour du champ, en plus du contour orange commun à tous les éléments */
-:is(select, input):not([type="checkbox"], [type="radio"]):focus-visible { border-color: var(--vert); box-shadow: 0 0 0 4px rgba(47, 107, 58, .18); }
+/* Au focus : le bord du champ passe au vert, en plus du contour orange commun à tous les éléments */
+:is(select, input):not([type="checkbox"], [type="radio"]):focus-visible { border-color: var(--vert); }
 .bouton {
     display: inline-block; font: inherit; font-weight: 600; cursor: pointer;
-    padding: .6rem 1.2rem; border-radius: 8px; border: 2px solid var(--vert);
+    padding: .55rem 1.1rem; border-radius: var(--rayon); border: 1px solid var(--vert);
     background: var(--vert); color: #fff; text-decoration: none;
-    transition: background-color .15s, border-color .15s, box-shadow .15s, transform .15s;
+    transition: background-color .15s;
 }
-/* Au survol : le bouton fonce et se soulève d'un pixel, avec une ombre */
-.bouton:hover, .bouton:focus { background: var(--vert-fonce); border-color: var(--vert-fonce); box-shadow: 0 3px 10px rgba(29, 42, 34, .18); }
-.bouton:hover { transform: translateY(-1px); }
+/* Au survol : le bouton fonce, sans ombre ni déplacement */
+.bouton:hover, .bouton:focus { background: var(--vert-fonce); border-color: var(--vert-fonce); }
 .bouton.secondaire { background: #fff; color: var(--vert); }
 .bouton.secondaire:hover, .bouton.secondaire:focus { background: var(--succes-fond); }
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-top: .6rem; }
 .actions form { margin: 0; }
 :focus-visible { outline: 3px solid var(--fut); outline-offset: 2px; }
 
-/* Messages */
-.message { padding: .75rem 1rem; border-radius: 10px; border-left: 4px solid; }
+/* Messages et encadré « Comment lire » : fond teinté et bord fin de la même couleur, sans barre à gauche */
+.message { padding: .75rem 1rem; border-radius: var(--rayon); border: 1px solid; }
 .message.alerte { background: var(--alerte-fond); border-color: var(--alerte-bord); }
 .message.succes { background: var(--succes-fond); border-color: var(--vert); }
-.etiquette { display: inline-block; background: #eef3ee; border: 1px solid var(--bord); border-radius: 999px; padding: .15rem .7rem; font-size: .92rem; }
-/* Verdict, messages et encadré « Comment lire » : même barre de couleur à gauche, coins arrondis */
-.verdict { font-size: 1.2rem; font-weight: 700; line-height: 1.4; padding: .9rem 1.1rem; background: var(--succes-fond); border-left: 4px solid var(--vert); border-radius: 10px; }
-.avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); border-left: 4px solid var(--alerte-bord); }
+.avertissement { background: var(--alerte-fond); border-color: var(--alerte-bord); }
+.etiquette { display: inline-block; background: #eef3ee; border: 1px solid var(--bord); border-radius: 4px; padding: .1rem .55rem; font-size: .92rem; }
+/* Verdict : la phrase-réponse du diagnostic, mise en valeur par la typographie (serif, grande, vert foncé) */
+.verdict { font-family: var(--police-titres); font-size: 1.4rem; font-weight: 700; line-height: 1.35; color: var(--vert-fonce); max-width: 40ch; margin: .6rem 0 1rem; }
 
 /* Légende des périodes */
 .pastille { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin: 0 .3rem 0 .15rem; vertical-align: -1px; }
@@ -126,20 +124,18 @@ main { padding-top: 2rem; }
 .barre-valeur { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Onglets des indicateurs (des liens : la page change d'adresse) */
-.onglets { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; }
+/* Onglets soulignés : un filet sous la rangée, un trait vert sous l'onglet affiché */
+.onglets { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin-top: 1rem; border-bottom: 1px solid var(--bord); }
 .onglets a {
-    padding: .3rem .8rem; border: 1px solid var(--bord); border-radius: 999px;
-    background: #fff; color: var(--texte); text-decoration: none; font-size: .92rem;
+    padding: .4rem 0; margin-bottom: -1px; border-bottom: 2px solid transparent;
+    color: var(--discret); text-decoration: none; font-size: .95rem;
 }
-.onglets a { transition: background-color .15s, border-color .15s, box-shadow .15s; }
-.onglets a:hover, .onglets a:focus { border-color: var(--vert); background: var(--succes-fond); }
-/* Onglet de l'indicateur affiché : plein, avec une ombre pour le détacher des autres */
-.onglets a[aria-current="page"] { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; box-shadow: 0 2px 6px rgba(47, 107, 58, .3); }
+.onglets a:hover, .onglets a:focus { color: var(--texte); border-bottom-color: #8a958d; }
+.onglets a[aria-current="page"] { color: var(--vert-fonce); border-bottom-color: var(--vert); font-weight: 600; }
 
-/* Moins d'animations demandées par le système : pas de transition ni de déplacement */
+/* Moins d'animations demandées par le système : pas de transition */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; }
-    .bouton:hover { transform: none; }
 }
 
 /* Graphique année par année (SVG dessiné par App\Libraries\GraphiqueAnnuel) */
