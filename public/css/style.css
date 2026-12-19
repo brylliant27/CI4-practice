@@ -14,6 +14,9 @@
     --alerte-bord: #e0a030;
     --succes-fond: #e7f4ea;
     --rayon: 14px;
+    /* Titres en serif, avec les polices déjà installées sur l'ordinateur (aucune police téléchargée) :
+       Charter sur macOS, Sitka puis Cambria sur Windows, Georgia en dernier recours */
+    --police-titres: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
     /* Ombre douce des cartes : deux couches, une nette et proche, une large et très légère */
     --ombre: 0 1px 2px rgba(29, 42, 34, .06), 0 4px 16px rgba(29, 42, 34, .06);
 }
@@ -22,16 +25,20 @@
 
 body {
     margin: 0;
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--texte);
     background: var(--fond);
 }
 
 a { color: var(--vert); }
-/* Titres : plus grands et plus gras, lettres légèrement resserrées */
-h1 { font-size: 1.85rem; font-weight: 750; letter-spacing: -.015em; line-height: 1.2; margin: 0 0 .6rem; }
-h2 { font-size: 1.3rem; font-weight: 650; letter-spacing: -.01em; margin: 1.4rem 0 .5rem; }
-h3 { font-size: 1.05rem; font-weight: 650; margin: 1.2rem 0 .3rem; }
+/* Titres en serif : ils se distinguent du texte par la police, pas seulement par la graisse */
+h1, h2, h3 { font-family: var(--police-titres); font-weight: 700; line-height: 1.25; }
+h1 { font-size: 2rem; margin: 0 0 .7rem; }
+h2 { font-size: 1.4rem; margin: 1.6rem 0 .5rem; }
+h3 { font-size: 1.1rem; margin: 1.3rem 0 .3rem; }
+/* Texte courant : 68 caractères par ligne au plus, au-delà l'œil a du mal à retrouver la ligne suivante.
+   Les encadrés (messages, verdict) gardent toute la largeur. */
+p:not([class]), p.intro, p.discret, main li, main dd { max-width: 68ch; }
 .carte > h2:first-child { margin-top: 0; }
 
 .conteneur { max-width: 960px; margin: 0 auto; padding: 0 1rem; }
@@ -52,7 +59,7 @@ main:focus { outline: none; }
 }
 .entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .8rem; padding-bottom: .8rem; }
 .entete a { text-decoration: none; }
-.entete .marque { color: var(--vert-fonce); font-weight: 700; font-size: 1.1rem; letter-spacing: -.01em; }
+.entete .marque { color: var(--vert-fonce); font-family: var(--police-titres); font-weight: 700; font-size: 1.2rem; }
 /* Liens de navigation en gris, verts et soulignés au survol */
 .entete nav { display: flex; flex-wrap: wrap; gap: 1.25rem; font-size: .95rem; }
 .entete nav a { color: var(--discret); }
