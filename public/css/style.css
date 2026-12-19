@@ -187,16 +187,16 @@ main { padding-top: 2rem; }
 .graphique-filtrable:has(.filtre-autre:checked) .graphique .courbe.autre-modele { display: inline; }
 
 /* Tableaux */
-/* Cadre arrondi autour des tableaux : overflow-x coupe aussi les coins du tableau */
-.tableau-defilant { overflow-x: auto; border: 1px solid var(--bord); border-radius: 10px; }
-.tableau-defilant tbody tr:last-child > * { border-bottom: 0; }
+/* Sans cadre ni fond : des filets fins entre les lignes, un filet plus foncé sous l'en-tête.
+   Sur petit écran, le tableau défile horizontalement dans son conteneur. */
+.tableau-defilant { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
-th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--bord); vertical-align: top; }
-/* En-tête discret : petites capitales grises (#5b6b61 sur #eef3ee : 5:1, au-dessus du minimum de 4,5:1) */
-thead th { background: #eef3ee; color: var(--discret); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-/* Une ligne sur deux légèrement teintée, et la ligne survolée surlignée */
-tbody tr:nth-child(even) { background: var(--fond); }
-tbody tr:hover { background: var(--succes-fond); }
+th, td { text-align: left; padding: .5rem .75rem; border-bottom: 1px solid var(--bord); vertical-align: top; }
+/* Première colonne alignée sur le texte de la carte */
+th:first-child, td:first-child { padding-left: 0; }
+/* En-tête : gris, en minuscules normales (#5b6b61 sur blanc : 5,6:1, au-dessus du minimum de 4,5:1) */
+thead th { color: var(--discret); font-size: .875rem; font-weight: 600; vertical-align: bottom; border-bottom-color: #8a958d; }
+tbody th { font-weight: 600; }
 td.nombre { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 details { margin-top: 1rem; }
