@@ -7,6 +7,7 @@
     <title><?= $this->renderSection('titre') ?: 'Accueil' ?> · Climat &amp; Cultures</title>
     <?php // ?v= : date de modification du fichier. Elle change à chaque nouvelle version de la feuille,
           // ce qui oblige le navigateur à la recharger au lieu de garder l'ancienne en cache. ?>
+    <link rel="icon" href="<?= base_url('favicon.ico') ?>?v=<?= @filemtime(FCPATH . 'favicon.ico') ?: '1' ?>">
     <link rel="stylesheet" href="<?= base_url('css/style.css') ?>?v=<?= @filemtime(FCPATH . 'css/style.css') ?: '1' ?>">
 </head>
 <body>
@@ -15,7 +16,7 @@
 
     <header class="entete">
         <div class="conteneur entete-interieur">
-            <a class="marque" href="<?= site_url('/') ?>"><svg class="logo" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path class="logo-passe" d="M12 1a11 11 0 0 0 0 22z"/><path class="logo-futur" d="M12 1a11 11 0 0 1 0 22z"/></svg>Climat &amp; Cultures</a>
+            <a class="marque" href="<?= site_url('/') ?>"><img class="logo" src="<?= base_url('img/logo.png') ?>" alt="" width="38" height="38">Climat &amp; Cultures</a>
             <nav aria-label="Navigation principale">
                 <a href="<?= site_url('/') ?>">Diagnostic</a>
                 <a href="<?= site_url('zones') ?>">Zones de culture</a>
