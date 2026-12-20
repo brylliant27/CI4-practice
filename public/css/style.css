@@ -63,10 +63,8 @@ main:focus { outline: none; }
 .entete-interieur { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; padding-top: .75rem; padding-bottom: .75rem; }
 .entete a { text-decoration: none; }
 .entete .marque { display: inline-flex; align-items: center; gap: .55rem; color: var(--vert-fonce); font-family: var(--police-titres); font-weight: 700; font-size: 1.2rem; }
-/* Logo : un disque mi-bleu (le passé) mi-orange (l'horizon 2050), les deux couleurs des données */
-.logo { width: 1.5rem; height: 1.5rem; flex: none; }
-.logo-passe { fill: var(--ref); }
-.logo-futur { fill: var(--fut); }
+/* Logo (public/img/logo.png, 38 px) : affiché à 1,75rem ; le texte qui suit suffit, d'où alt="" */
+.logo { width: 1.75rem; height: 1.75rem; flex: none; }
 /* Liens de navigation en gris ; au survol, fond gris clair et texte foncé */
 .entete nav { display: flex; flex-wrap: wrap; gap: .25rem; font-size: .95rem; }
 .entete nav a { color: var(--discret); padding: .35rem .7rem; border-radius: var(--rayon-petit); transition: background-color .15s, color .15s; }

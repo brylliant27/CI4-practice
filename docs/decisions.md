@@ -245,7 +245,7 @@ Le schéma est un SVG écrit en PHP (`App\Libraries\EchelleFourchette`, comme le
 **Décision** : une seule feuille de style écrite à la main (`public/css/style.css`), sans framework CSS ni police téléchargée. Le 19/12, le design du 18/12 (ombres douces, onglets en pilules, encadrés à barre colorée, émoji dans le logo) a été remplacé par un design plus sobre :
 - fond gris-vert très clair, cartes blanches à bord fin, sans ombre ;
 - grand titre, nom du site et verdict en **serif**, avec les polices déjà installées sur l'ordinateur (Charter, Sitka, Cambria, Georgia : variable `--police-titres`) ; texte et sous-titres en sans serif système ;
-- logo : un disque mi-bleu, mi-orange, les couleurs du passé et de l'horizon 2050 dans les données ;
+- logo : une feuille jaune sur fond vert (`public/img/logo.png`), aussi utilisée comme icône d'onglet (`public/favicon.ico`) ;
 - onglets soulignés, chiffres clés en grand, encadré d'incertitude orange clair (voir D12), tableaux à filets fins ;
 - lignes de texte limitées à 68 caractères.
 
