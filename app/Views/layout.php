@@ -16,7 +16,7 @@
 
     <header class="entete">
         <div class="conteneur entete-interieur">
-            <a class="marque" href="<?= site_url('/') ?>"><img class="logo" src="<?= base_url('img/logo.png') ?>" alt="" width="38" height="38">Climat &amp; Cultures</a>
+            <a class="marque" href="<?= site_url('/') ?>"><img class="logo" src="<?= base_url('img/logo.png') ?>" alt="" width="128" height="128">Climat &amp; Cultures</a>
             <nav aria-label="Navigation principale">
                 <a href="<?= site_url('/') ?>">Diagnostic</a>
                 <a href="<?= site_url('zones') ?>">Zones de culture</a>
